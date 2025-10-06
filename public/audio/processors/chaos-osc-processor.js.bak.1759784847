@@ -1,0 +1,79 @@
+let wasm=null, mem=null, outPtr=0, outView=null, fnProcess=null;
+let x=0.01, y=0.0, z=0.0;
+
+class ChaosOscProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name:'sigma', defaultValue:10.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'rho',   defaultValue:28.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'beta',  defaultValue:2.667, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'rate',  defaultValue:2.0, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'gain',  defaultValue:0.3, minValue:0.0, maxValue:1.0, automationRate:'k-rate' }
+    ];
+  }
+
+  constructor() {
+    super();
+    this.ready=false;
+    this.port.onmessage=async ev=>{
+      const d=ev.data||{};
+      if(d.type==='init_wasm' && d.wasmBinary){
+        try{
+          const {instance}=await WebAssembly.instantiate(d.wasmBinary,{});
+          wasm=instance.exports; mem=wasm.memory;
+          outPtr=wasm._get_output_buffer_ptr();
+          outView=new Float32Array(mem.buffer,outPtr,128);
+          fnProcess=wasm._process;
+          this.ready=true;
+          this.port.postMessage({type:'wasm_ready'});
+        }catch(e){
+          this.port.postMessage({type:'wasm_error',data:String(e)});
+        }
+      }
+    };
+  }
+
+  process(inputs, outputs, parameters){
+    const out=outputs[0];
+    if(!out||!out[0]) return true;
+    const L=out[0], R=out[1]||null, n=L.length;
+
+    const sigma=parameters.sigma[0];
+    const rho  =parameters.rho[0];
+    const beta =parameters.beta[0];
+    const rate =parameters.rate[0];
+    const gain =parameters.gain[0];
+
+    let usedWasm=false;
+
+    if(this.ready && fnProcess && outView){
+      fnProcess(0, n, sigma, rho, beta, rate, gain, sampleRate);
+      let e=0;
+      for(let i=0;i<n;i++){ const v=outView[i]; e+=v*v; }
+      if(e>1e-10){
+        for(let i=0;i<n;i++){ const v=outView[i]; L[i]=v; if(R) R[i]=v; }
+        usedWasm=true;
+      }
+    }
+
+    if(!usedWasm){
+      const sub=4;
+      const dt = (rate*30)/sampleRate/sub;
+      for(let i=0;i<n;i++){
+        for(let s=0;s<sub;s++){
+          const dx = sigma*(y-x);
+          const dy = x*(rho - z) - y;
+          const dz = x*y - beta*z;
+          x += dx*dt;
+          y += dy*dt;
+          z += dz*dt;
+        }
+        const v = Math.tanh(x*0.03) * gain;
+        L[i]=v; if(R) R[i]=v;
+      }
+    }
+    return true;
+  }
+}
+
+registerProcessor('chaos-osc-processor', ChaosOscProcessor);

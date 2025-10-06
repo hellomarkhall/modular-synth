@@ -1,0 +1,63 @@
+let wasm=null, mem=null, outPtr=0, outView=null, fnProcess=null;
+let jsPhase=0, jsReported=false;
+
+class ChaosOscProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name:'sigma', defaultValue:10.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'rho',   defaultValue:28.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'beta',  defaultValue:2.667, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'rate',  defaultValue:1.2, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'gain',  defaultValue:0.6, minValue:0.0, maxValue:1.0, automationRate:'k-rate' },
+    ];
+  }
+
+  constructor() {
+    super();
+    this.ready=false; this.forceJS=false;
+    this.port.onmessage=async (ev)=>{
+      const d=ev.data||{};
+      if(d.type==='bypass_js') this.forceJS=!!d.value;
+      if(d.type==='init_wasm' && d.wasmBinary){
+        try{
+          const {instance}=await WebAssembly.instantiate(d.wasmBinary,{});
+          wasm=instance.exports; mem=wasm.memory;
+          outPtr=wasm._get_output_buffer_ptr(); outView=new Float32Array(mem.buffer,outPtr,128);
+          fnProcess=wasm._process; this.ready=true;
+          this.port.postMessage({type:'wasm_ready'});
+        }catch(e){ this.port.postMessage({type:'wasm_error',data:String(e)}); }
+      }
+    };
+  }
+
+  process(inputs, outputs, parameters){
+    const out=outputs[0]; if(!out||!out[0]) return true;
+    const L=out[0], R=out[1]||null, n=L.length;
+
+    const sigma=parameters.sigma[0], rho=parameters.rho[0], beta=parameters.beta[0];
+    const rate=parameters.rate[0], gain=parameters.gain[0];
+
+    let usedJS=false;
+
+    if(!this.forceJS && this.ready && fnProcess && outView){
+      fnProcess(0, n, sigma, rho, beta, rate, gain, sampleRate);
+      let sum=0.0;
+      for(let i=0;i<n;i++){ const v=outView[i]; L[i]=v; if(R) R[i]=v; sum+=Math.abs(v); }
+      if(sum<1e-6){ usedJS=true; }  // fallback if silence
+      else { if(!jsReported){ console.log('ChaosOsc WASM audio active, first sample:', L[0]); jsReported=true; } }
+    } else {
+      usedJS=true;
+    }
+
+    if(usedJS){
+      const f=220+rate*220;
+      const w=2*Math.PI*f/sampleRate;
+      for(let i=0;i<n;i++){ const v=Math.tanh(Math.sin(jsPhase)*2.5)*gain; L[i]=v; if(R) R[i]=v; jsPhase+=w; if(jsPhase>1e9) jsPhase=0; }
+      if(!jsReported){ console.log('ChaosOsc JS fallback active, first sample:', L[0]); jsReported=true; }
+    }
+
+    return true;
+  }
+}
+
+registerProcessor('chaos-osc-processor', ChaosOscProcessor);

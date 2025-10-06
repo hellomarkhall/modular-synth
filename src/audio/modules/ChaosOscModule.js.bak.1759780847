@@ -1,0 +1,78 @@
+import { SynthModule } from './SynthModule.js';
+class ChaosOscModule extends SynthModule {
+  constructor(context, id) {
+    super(context, 'ChaosOsc', id);
+    this.context = context;
+    this.node = new AudioWorkletNode(this.context, 'chaos-osc-processor');
+
+    this.outputGain = this.context.createGain();
+    this.outputGain.gain.value = 0.5;
+
+    this.analyser = this.context.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.8;
+
+    this.node.connect(this.analyser);
+    this.analyser.connect(this.outputGain);
+
+    this.parameters = {
+      sigma: this.node.parameters.get('sigma'),
+      rho:   this.node.parameters.get('rho'),
+      beta:  this.node.parameters.get('beta'),
+      rate:  this.node.parameters.get('rate'),
+      gain:  this.node.parameters.get('gain'),
+      outputLevel: this.outputGain.gain,
+    };
+
+    const t = this.context.currentTime;
+    this.parameters.sigma.setValueAtTime(10, t);
+    this.parameters.rho.setValueAtTime(28, t);
+    this.parameters.beta.setValueAtTime(2.6667, t);
+    this.parameters.rate.setValueAtTime(1.0, t);
+    this.parameters.gain.setValueAtTime(0.3, t);
+
+    this.inputs = {
+      sigma_cv: this.parameters.sigma,
+      rho_cv:   this.parameters.rho,
+      beta_cv:  this.parameters.beta,
+      rate_cv:  this.parameters.rate,
+      gain_cv:  this.parameters.gain,
+    };
+    this.outputs = { audio_out: this.outputGain };
+
+    this.node.port.onmessage = (ev) => {
+      if (ev.data?.type === 'wasm_error') console.error('ChaosOsc wasm error:', ev.data.data);
+    };
+
+    this.loadWasm();
+  }
+
+  async loadWasm() {
+    const url = '/audio/processors/chaos-osc.wasm';
+    const res = await fetch(url);
+    const bin = await res.arrayBuffer();
+    this.node.port.postMessage({ type:'init_wasm', wasmBinary: bin });
+  }
+
+  setParameter(param, value) {
+    const p = this.parameters[param];
+    if (p instanceof AudioParam) p.setValueAtTime(value, this.context.currentTime);
+    else if (p && 'value' in p) p.value = value;
+    super.setParameter(param, value);
+  }
+
+  getParameter(param) {
+    const p = this.parameters[param];
+    if (p instanceof AudioParam) return p.value;
+    if (p && 'value' in p) return p.value;
+    return super.getParameter(param);
+  }
+
+  dispose() {
+    this.node.disconnect();
+    this.analyser.disconnect();
+    this.outputGain.disconnect();
+    super.dispose();
+  }
+}
+export { ChaosOscModule };

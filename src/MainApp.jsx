@@ -2,6 +2,7 @@
 // === FILE: src/MainApp.jsx ===
 // =========================================================
 import React, { useState, useRef, useEffect, useCallback, memo, useLayoutEffect } from 'react';
+import { ChaosOscModule } from './audio/modules/ChaosOscModule.js';
 import { ReactFlow, addEdge, applyNodeChanges, applyEdgeChanges, Controls, Background, MiniMap } from '@xyflow/react';
 
 // Import components
@@ -168,7 +169,7 @@ const MainApp = (props) => {
       return {
         id: m.id,
         type: 'customModule',
-        position: m.position || { x: 50, y: 50 },
+        position: (actualModuleInstance.position || m.position || { x: 50, y: 50 }),
         dragHandle: actualModuleInstance.dragHandle || null,
         data: {
           module: actualModuleInstance,
@@ -221,7 +222,7 @@ const MainApp = (props) => {
 
     if (nodesChanged) setNodes(rfNodes);
     if (edgesChanged) setEdges(rfEdges);
-  }, [modules, connections, handleParameterChange, handleRemoveModule, audioManager, edges, nodes]);
+  }, [modules, connections, handleParameterChange, handleRemoveModule, audioManager]);
 
 
   return (

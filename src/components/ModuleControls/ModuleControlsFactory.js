@@ -33,6 +33,7 @@ import TB303Controls from './TB303Controls.jsx';
 import WasmWavefolderControls from './WasmWavefolderControls.jsx';
 import GranularSynthesisControls from './GranularSynthesisControls.jsx';
 import FrftControls from './FrftControls.jsx';
+import ChaosOscControls from './ChaosOscControls.jsx';
 import AlphaSynthControls from './AlphaSynthControls.jsx'; // NEW: Import the new AlphaSynth controls
 
 /**
@@ -69,5 +70,6 @@ export const ModuleControls = {
   WasmWavefolder: WasmWavefolderControls,
   GranularSynthesis: GranularSynthesisControls,
   FrFT: FrftControls,
+  ChaosOsc: ChaosOscControls,
   AlphaSynth: AlphaSynthControls, // NEW: Add the AlphaSynth control component
 };

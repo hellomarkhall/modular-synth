@@ -1,0 +1,112 @@
+let wasm=null, mem=null, outPtr=0, outView=null, fnProcess=null;
+let x=0.01, y=0.0, z=0.0;
+let dcXPrev=0.0, dcYPrev=0.0;
+let makeupEnv=1.0;
+
+function clamp(v, lo, hi){ return v<lo?lo:(v>hi?hi:v); }
+function finiteOr(v, def){ return Number.isFinite(v)?v:def; }
+
+class ChaosOscProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name:'sigma', defaultValue:10.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'rho',   defaultValue:28.0, minValue:0.0, maxValue:50.0, automationRate:'k-rate' },
+      { name:'beta',  defaultValue:2.667, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'rate',  defaultValue:2.0, minValue:0.0, maxValue:10.0, automationRate:'k-rate' },
+      { name:'gain',  defaultValue:0.5, minValue:0.0, maxValue:1.0,  automationRate:'k-rate' }
+    ];
+  }
+
+  constructor(){
+    super();
+    this.ready=false;
+    this.sS=10.0; this.rS=28.0; this.bS=2.667; this.rateS=2.0; this.gS=0.5;
+    this.port.onmessage = async ev => {
+      const d = ev.data||{};
+      if(d.type==='init_wasm' && d.wasmBinary){
+        try{
+          const { instance } = await WebAssembly.instantiate(d.wasmBinary,{});
+          wasm=instance.exports; mem=wasm.memory;
+          outPtr=wasm._get_output_buffer_ptr();
+          outView=new Float32Array(mem.buffer,outPtr,128);
+          fnProcess=wasm._process;
+          this.ready=true;
+          this.port.postMessage({type:'wasm_ready'});
+        }catch(e){
+          this.port.postMessage({type:'wasm_error', data:String(e)});
+        }
+      }
+    };
+  }
+
+  process(inputs, outputs, parameters){
+    const out = outputs[0];
+    if(!out || !out[0]) return true;
+    const L = out[0], R = out[1] || null, n = L.length;
+
+    const sT = parameters.sigma[0];
+    const rT = parameters.rho[0];
+    const bT = parameters.beta[0];
+    const rateT = parameters.rate[0];
+    const gT = parameters.gain[0];
+
+    const slew = 0.05;
+    this.sS += (sT - this.sS)*slew;
+    this.rS += (rT - this.rS)*slew;
+    this.bS += (bT - this.bS)*slew;
+    this.rateS += (rateT - this.rateS)*slew;
+    this.gS += (gT - this.gS)*slew;
+
+    let usedWasm=false;
+
+    if(this.ready && fnProcess && outView){
+      fnProcess(0, n, this.sS, this.rS, this.bS, this.rateS, this.gS, sampleRate);
+      let peak=0.0;
+      for(let i=0;i<n;i++){ const a=Math.abs(outView[i]); if(a>peak) peak=a; }
+      if(peak>1e-8){
+        let apply = makeupEnv;
+        for(let i=0;i<n;i++){ const v = outView[i]*apply; L[i]=v; if(R) R[i]=v; }
+        const rms = Math.sqrt(outView.reduce((p,c)=>p+c*c,0)/n);
+        const target = clamp(0.35/(rms+1e-6), 0.5, 8.0);
+        makeupEnv += (target - makeupEnv)*0.1;
+        usedWasm=true;
+      }
+    }
+
+    if(!usedWasm){
+      const sub = 16;
+      const dt = clamp(this.rateS, 0.0, 10.0) * 20.0 / sampleRate / sub;
+      let rmsAcc = 0.0;
+
+      for(let i=0;i<n;i++){
+        for(let s=0;s<sub;s++){
+          const dx = this.sS*(y - x);
+          const dy = x*(this.rS - z) - y;
+          const dz = x*y - this.bS*z;
+          x += dx*dt; y += dy*dt; z += dz*dt;
+
+          if(!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) ||
+             Math.abs(x)>1e6 || Math.abs(y)>1e6 || Math.abs(z)>1e6){
+            x=finiteOr(x,0.01); y=finiteOr(y,0.0); z=finiteOr(z,0.0);
+            x = clamp(x,-1e3,1e3); y = clamp(y,-1e3,1e3); z = clamp(z,-1e3,1e3);
+          }
+        }
+
+        let raw = x*0.035 + y*0.02 + z*0.01;
+        const hp = raw - dcXPrev + 0.995*dcYPrev; dcXPrev = raw; dcYPrev = hp;
+        const shaped = Math.tanh(hp);
+        const outS = shaped * this.gS * makeupEnv;
+        L[i]=outS; if(R) R[i]=outS;
+        rmsAcc += outS*outS;
+      }
+
+      const rms = Math.sqrt(rmsAcc/n);
+      const target = clamp(0.35/(rms+1e-6), 0.5, 8.0);
+      makeupEnv += (target - makeupEnv)*0.05;
+    }
+
+    return true;
+  }
+}
+
+registerProcessor('chaos-osc-processor', ChaosOscProcessor);

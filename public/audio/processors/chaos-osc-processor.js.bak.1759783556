@@ -1,0 +1,78 @@
+// public/audio/processors/chaos-osc-processor.js
+let wasm = null;
+let mem = null;
+let outPtr = 0;
+let outView = null;
+let fnProcess = null;
+
+class ChaosOscProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'sigma', defaultValue: 10.0, minValue: 0.0, maxValue: 50.0, automationRate: 'k-rate' },
+      { name: 'rho',   defaultValue: 28.0, minValue: 0.0, maxValue: 50.0, automationRate: 'k-rate' },
+      { name: 'beta',  defaultValue: 2.667, minValue: 0.0, maxValue: 10.0, automationRate: 'k-rate' },
+      { name: 'rate',  defaultValue: 1.2, minValue: 0.0, maxValue: 10.0, automationRate: 'k-rate' },
+      { name: 'gain',  defaultValue: 0.3, minValue: 0.0, maxValue: 1.0, automationRate: 'k-rate' },
+    ];
+  }
+
+  constructor() {
+    super();
+    this.ready = false;
+
+    this.port.onmessage = async (ev) => {
+      const { type, wasmBinary } = ev.data || {};
+      if (type === 'init_wasm' && wasmBinary) {
+        try {
+          const { instance } = await WebAssembly.instantiate(wasmBinary, {});
+          wasm = instance.exports;
+          mem = wasm.memory;
+          outPtr = wasm._get_output_buffer_ptr();
+          outView = new Float32Array(mem.buffer, outPtr, 128);
+          fnProcess = wasm._process;
+          this.ready = true;
+          this.port.postMessage({ type: 'wasm_ready' });
+          console.log('ChaosOsc processor registered and WASM ready');
+        } catch (e) {
+          this.port.postMessage({ type: 'wasm_error', data: String(e) });
+          console.error('ChaosOsc WASM init failed:', e);
+        }
+      }
+    };
+  }
+
+  process(inputs, outputs, parameters) {
+    const output = outputs[0];
+    if (!output || !output[0]) return true;
+
+    const outL = output[0];
+    const frames = outL.length;
+
+    if (!this.ready || !fnProcess || !outView) {
+      for (let i = 0; i < frames; i++) outL[i] = 0.0;
+      if (output[1]) for (let i = 0; i < frames; i++) output[1][i] = 0.0;
+      return true;
+    }
+
+    const sigma = parameters.sigma.length > 1 ? parameters.sigma[0] : parameters.sigma[0];
+    const rho   = parameters.rho.length   > 1 ? parameters.rho[0]   : parameters.rho[0];
+    const beta  = parameters.beta.length  > 1 ? parameters.beta[0]  : parameters.beta[0];
+    const rate  = parameters.rate.length  > 1 ? parameters.rate[0]  : parameters.rate[0];
+    const gain  = parameters.gain.length  > 1 ? parameters.gain[0]  : parameters.gain[0];
+
+    fnProcess(0, frames, sigma, rho, beta, rate, gain, sampleRate);
+
+    for (let i = 0; i < frames; i++) outL[i] = outView[i];
+    if (output[1]) {
+      const outR = output[1];
+      for (let i = 0; i < frames; i++) outR[i] = outView[i];
+    }
+    return true;
+  }
+}
+
+try {
+  registerProcessor('chaos-osc-processor', ChaosOscProcessor);
+} catch (e) {
+  console.error('ChaosOsc registerProcessor failed:', e);
+}

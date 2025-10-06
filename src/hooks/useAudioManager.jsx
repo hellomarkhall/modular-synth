@@ -35,7 +35,8 @@ import { LogicModule } from '../audio/modules/LogicModule.js';
 import { WasmWavefolderModule } from '../audio/modules/WasmWavefolderModule.js';
 import { GranularSynthesisModule } from '../audio/modules/GranularSynthesisModule.js';
 import { FrftModule } from '../audio/modules/FrftModule.js';
-import { AlphaSynthModule } from '../audio/modules/AlphaSynthModule.js'; // NEW: Import the AlphaSynth module
+import { AlphaSynthModule } from '../audio/modules/AlphaSynthModule.js';
+import { ChaosOscModule } from '../audio/modules/ChaosOscModule.js'; // NEW: Import the AlphaSynth module
 
 const ModuleFactory = {
   VCO: VCOModule, VCF: VCFModule, VCA: VCAModule, ADSR: ADSRModule, LFO: LFOModule,
@@ -48,7 +49,8 @@ const ModuleFactory = {
   FormantFilter: FormantFilterModule, TB303: TB303Module, Logic: LogicModule, WasmWavefolder: WasmWavefolderModule,
   GranularSynthesis: GranularSynthesisModule,
   FrFT: FrftModule,
-  AlphaSynth: AlphaSynthModule, // NEW: Add the AlphaSynth module to the factory
+  AlphaSynth: AlphaSynthModule,
+  ChaosOsc: ChaosOscModule,
 };
 
 function createModuleInstance(type, ctx, id, ...additionalArgs) {
@@ -286,7 +288,8 @@ export const useAudioManager = (DEBUG) => {
             '/audio/processors/karplus-strong-processor.js',
             '/audio/processors/granular-synthesis-processor.js',
             '/audio/processors/frft-processor.js',
-            '/audio/processors/alpha-synth-processor.js', // NEW: Add the AlphaSynth processor
+            '/audio/processors/alpha-synth-processor.js',
+            '/audio/processors/chaos-osc-processor.js', // NEW: Add the AlphaSynth processor
         ]);
         setIsAudioWorkletsReady(workletsLoaded);
         if (workletsLoaded && !audioWorkletSuccessShown.current) {

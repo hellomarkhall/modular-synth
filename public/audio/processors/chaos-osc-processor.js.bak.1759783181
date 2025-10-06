@@ -1,0 +1,53 @@
+let wasm=null, mem=null, outView=null, proc=null, getPtr=null;
+
+class ChaosOscProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name:'sigma', defaultValue:10, minValue:0, maxValue:30, automationRate:'k-rate' },
+      { name:'rho',   defaultValue:28, minValue:0, maxValue:60, automationRate:'k-rate' },
+      { name:'beta',  defaultValue:2.6667, minValue:0, maxValue:5, automationRate:'k-rate' },
+      { name:'rate',  defaultValue:1.0, minValue:0, maxValue:5, automationRate:'a-rate' },
+      { name:'gain',  defaultValue:0.3, minValue:0, maxValue:1, automationRate:'a-rate' },
+    ];
+  }
+  constructor() {
+    super();
+    this.ready = false;
+    this.port.onmessage = async (e) => {
+      if (e.data?.type === 'init_wasm') {
+        try {
+          const { wasmBinary } = e.data;
+          const mod = await WebAssembly.instantiate(wasmBinary, {});
+          wasm = mod.instance.exports;
+          mem = wasm.memory;
+          getPtr = wasm._get_output_buffer_ptr;
+          proc = wasm._process;
+          outView = new Float32Array(mem.buffer, getPtr(), 128);
+          this.ready = true;
+          this.port.postMessage({ type:'wasm_ready' });
+        } catch (err) {
+          this.port.postMessage({ type:'wasm_error', data: String(err) });
+        }
+      }
+    };
+  }
+  process(inputs, outputs, parameters) {
+    const out = outputs[0][0];
+    if (!out) return true;
+    if (!this.ready || !proc || !outView) {
+      for (let i=0;i<out.length;i++) out[i]=0;
+      return true;
+    }
+    const sigma = parameters.sigma[0];
+    const rho   = parameters.rho[0];
+    const beta  = parameters.beta[0];
+    const rate  = parameters.rate.length===1?parameters.rate[0]:parameters.rate[0];
+    const gain  = parameters.gain.length===1?parameters.gain[0]:parameters.gain[0];
+
+    proc(0, out.length, sigma, rho, beta, rate, gain, sampleRate);
+    for (let i=0;i<out.length;i++) out[i] = outView[i];
+    return true;
+  }
+}
+try { registerProcessor('chaos-osc-processor', ChaosOscProcessor); }
+catch(e){ console.error('Failed to register chaos-osc-processor', e); }
