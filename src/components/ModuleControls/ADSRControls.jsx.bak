@@ -1,0 +1,41 @@
+import React from 'react';
+
+const ADSRControls = ({ module, onParameterChange }) => {
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: '16px'}}>
+      {['attack', 'decay', 'sustain', 'release'].map(param => (
+        <div key={param}>
+          <label style={{display: 'block', fontSize: '0.75rem', color: '#4b5563', marginBottom: '8px', fontWeight: '500'}}>{param.charAt(0).toUpperCase() + param.slice(1)}</label>
+          <input
+            type="range"
+            min={param === 'sustain' ? '0' : '0.01'}
+            max={param === 'sustain' ? '1' : '2'}
+            step="0.01"
+            value={module.parameters[param].value}
+            onChange={(e) => onParameterChange(module.id, param, parseFloat(e.target.value))}
+            style={{width: '100%', height: '8px', backgroundColor: '#d1d5db', borderRadius: '8px', appearance: 'none', cursor: 'pointer'}}
+          />
+          <div style={{fontSize: '0.75rem', textAlign: 'center', color: '#6b7280', marginTop: '4px'}}>{module.parameters[param].value.toFixed(2)}</div>
+      </div>
+      ))}
+      <div style={{display: 'flex', gap: '12px', marginTop: '24px'}}>
+        <button
+          onMouseDown={() => module.trigger()}
+          onMouseUp={() => module.release()}
+          onMouseLeave={() => module.release()}
+          style={{flex: '1', backgroundColor: '#000', color: '#fff', padding: '8px 12px', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer', transition: 'background-color 0.2s', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)'}}
+        >
+          Trigger
+        </button>
+        <button
+          onClick={() => module.release()}
+          style={{flex: '1', border: '1px solid #d1d5db', padding: '8px 12px', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer', transition: 'background-color 0.2s', backgroundColor: '#fff', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)'}}
+        >
+          Release
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default ADSRControls;

@@ -1,0 +1,134 @@
+import React from 'react';
+import OscilloscopeVisualizer from './OscilloscopeVisualizer.jsx'; // Import the visualizer
+
+const WavefolderControls = ({ module, onParameterChange }) => {
+  // Define a custom color scheme for this advanced module
+  const textColor = '#e5e7eb'; // Light gray for text
+  const labelColor = '#9ca3af'; // Slightly darker gray for labels
+  const inputBg = '#374151'; // Dark gray for input backgrounds
+  const inputBorder = '#4b5563'; // Even darker gray for input borders
+  const sliderTrackBg = '#4b5563'; // Dark gray for slider track
+  const sliderFill = '#60a5fa'; // Blue for slider fill (can be changed)
+  const buttonBg = '#1f2937'; // Dark background for buttons
+  const buttonBorder = '#4b5563'; // Dark border for buttons
+  const buttonHoverBg = '#374151'; // Darker hover for buttons
+
+  // Helper function to safely get parameter value, defaulting to 0 if not found
+  // This adds robustness, preventing errors if a parameter is unexpectedly missing
+  const getParamValue = (paramName, defaultValue = 0) => {
+    // Check if getParameter method exists and is a function
+    if (module && typeof module.getParameter === 'function') {
+      const value = module.getParameter(paramName);
+      // Return the value if it's a number, otherwise return default
+      return typeof value === 'number' ? value : defaultValue;
+    }
+    // Fallback for modules that might not have getParameter (though all should in your setup)
+    return defaultValue;
+  };
+
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: '16px', padding: '8px'}}>
+      {/* Oscilloscope Visualizer */}
+      <div style={{ marginBottom: '16px', border: `1px solid ${inputBorder}`, borderRadius: '4px', overflow: 'hidden' }}>
+        <OscilloscopeVisualizer analyserNode={module.analyser} canvasWidth={250} canvasHeight={100} />
+      </div>
+
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Drive</label>
+        <input
+          type="range"
+          min="0"
+          max="5"
+          step="0.01"
+          value={getParamValue('drive', 0)} // Use helper for robustness
+          onChange={(e) => onParameterChange(module.id, 'drive', parseFloat(e.target.value))}
+          style={{
+            width: '100%', height: '8px', borderRadius: '8px', appearance: 'none', cursor: 'pointer',
+            backgroundColor: sliderTrackBg,
+            background: `linear-gradient(to right, ${sliderFill} 0%, ${sliderFill} ${((getParamValue('drive', 0) - 0) / (5 - 0)) * 100}%, ${sliderTrackBg} ${((getParamValue('drive', 0) - 0) / (5 - 0)) * 100}%, ${sliderTrackBg} 100%)`
+          }}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{getParamValue('drive', 0).toFixed(2)}</div>
+      </div>
+
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Fold Amount</label>
+        <input
+          type="range"
+          min="0"
+          max="10"
+          step="0.01"
+          value={getParamValue('foldAmount', 0)} // Changed to use getParameter
+          onChange={(e) => onParameterChange(module.id, 'foldAmount', parseFloat(e.target.value))}
+          style={{
+            width: '100%', height: '8px', borderRadius: '8px', appearance: 'none', cursor: 'pointer',
+            backgroundColor: sliderTrackBg,
+            background: `linear-gradient(to right, ${sliderFill} 0%, ${sliderFill} ${((getParamValue('foldAmount', 0) - 0) / (10 - 0)) * 100}%, ${sliderTrackBg} ${((getParamValue('foldAmount', 0) - 0) / (10 - 0)) * 100}%, ${sliderTrackBg} 100%)`
+          }}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{getParamValue('foldAmount', 0).toFixed(2)}</div>
+      </div>
+
+      {/* NEW: Offset Slider */}
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Offset Fold</label>
+        <input
+          type="range"
+          min="-1" // Allow negative offset
+          max="1"  // Allow positive offset
+          step="0.01"
+          value={getParamValue('offset', 0)} // Use helper for robustness
+          onChange={(e) => onParameterChange(module.id, 'offset', parseFloat(e.target.value))}
+          style={{
+            width: '100%', height: '8px', borderRadius: '8px', appearance: 'none', cursor: 'pointer',
+            backgroundColor: sliderTrackBg,
+            background: `linear-gradient(to right, ${sliderFill} 0%, ${sliderFill} ${((getParamValue('offset', 0) - (-1)) / (1 - (-1))) * 100}%, ${sliderTrackBg} ${((getParamValue('offset', 0) - (-1)) / (1 - (-1))) * 100}%, ${sliderTrackBg} 100%)`
+          }}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{getParamValue('offset', 0).toFixed(2)}</div>
+      </div>
+
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Fold Type</label>
+        <select
+          value={getParamValue('foldType', 'triangle')} // Changed to use getParameter, providing a default string value
+          onChange={(e) => onParameterChange(module.id, 'foldType', e.target.value)}
+          style={{
+            width: '100%', backgroundColor: inputBg, border: `1px solid ${inputBorder}`, fontSize: '0.75rem', borderRadius: '6px', padding: '8px 4px',
+            color: textColor,
+            appearance: 'none', // Remove default arrow
+            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23${textColor.substring(1)}'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd'/%3E%3C/svg%3E")`, // Custom arrow
+            backgroundRepeat: 'no-repeat',
+            backgroundPosition: 'right 0.5rem center',
+            backgroundSize: '1.5em 1.5em',
+          }}
+        >
+          <option value="triangle">Triangle Fold</option>
+          <option value="sine">Sine Fold</option>
+          <option value="hard_clip">Hard Clip</option>
+          <option value="tanh">Tanh (Soft Clip)</option>
+        </select>
+      </div>
+
+      <div style={{marginTop: '16px', borderTop: `1px solid ${inputBorder}`, paddingTop: '16px'}}>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Output Level</label>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value={getParamValue('outputLevel', 0)} // Use helper for robustness
+          onChange={(e) => onParameterChange(module.id, 'outputLevel', parseFloat(e.target.value))}
+          style={{
+            width: '100%', height: '8px', borderRadius: '8px', appearance: 'none', cursor: 'pointer',
+            backgroundColor: sliderTrackBg,
+            background: `linear-gradient(to right, ${sliderFill} 0%, ${sliderFill} ${((getParamValue('outputLevel', 0) - 0) / (1 - 0)) * 100}%, ${sliderTrackBg} ${((getParamValue('outputLevel', 0) - 0) / (1 - 0)) * 100}%, ${sliderTrackBg} 100%)`
+          }}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{getParamValue('outputLevel', 0).toFixed(2)}</div>
+      </div>
+    </div>
+  );
+};
+
+export default WavefolderControls;

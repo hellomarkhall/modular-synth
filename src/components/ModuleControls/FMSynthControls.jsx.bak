@@ -1,0 +1,218 @@
+import React from 'react';
+import OscilloscopeVisualizer from './OscilloscopeVisualizer.jsx'; // Import the visualizer
+
+const FMSynthControls = ({ module, onParameterChange }) => {
+  // Define a custom color scheme for this advanced module
+  const textColor = '#e5e7eb'; // Light gray for text
+  const labelColor = '#9ca3af'; // Slightly darker gray for labels
+  const inputBg = '#374151'; // Dark gray for input backgrounds
+  const inputBorder = '#4b5563'; // Even darker gray for input borders
+  const sliderTrackBg = '#4b5563'; // Dark gray for slider track
+  const sliderFill = '#60a5fa'; // Blue for slider fill
+  const buttonBg = '#1f2937'; // Dark background for buttons
+  const buttonBorder = '#4b5563'; // Dark border for buttons
+  const buttonHoverBg = '#374151'; // Darker hover for buttons
+
+  // Helper for consistent slider styling
+  const getSliderStyle = (value, min, max) => ({
+    width: '100%', height: '8px', borderRadius: '8px', appearance: 'none', cursor: 'pointer',
+    backgroundColor: sliderTrackBg,
+    background: `linear-gradient(to right, ${sliderFill} 0%, ${sliderFill} ${((value - min) / (max - min)) * 100}%, ${sliderTrackBg} ${((value - min) / (max - min)) * 100}%, ${sliderTrackBg} 100%)`
+  });
+
+  const getSelectStyle = () => ({
+    width: '100%', backgroundColor: inputBg, border: `1px solid ${inputBorder}`, fontSize: '0.75rem', borderRadius: '6px', padding: '8px 4px',
+    color: textColor,
+    appearance: 'none', // Remove default arrow
+    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23${textColor.substring(1)}'%3E%3Cpath fill-rule='evenodd' d='M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z' clip-rule='evenodd'/%3E%3C/svg%3E")`, // Custom arrow
+    backgroundRepeat: 'no-repeat',
+    backgroundPosition: 'right 0.5rem center',
+    backgroundSize: '1.5em 1.5em',
+  });
+
+  // Log the module and its parameters when the component renders
+  console.log(`FMSynthControls: Rendering for module ID: ${module.id}`);
+  console.log(`FMSynthControls: Current 'frequency' value (from module.getParameter): ${module.getParameter('frequency')}`);
+  console.log(`FMSynthControls: Current 'op1Ratio' value (from module.getParameter): ${module.getParameter('op1Ratio')}`);
+  console.log(`FMSynthControls: Current 'op2ModIndex' value (from module.getParameter): ${module.getParameter('op2ModIndex')}`);
+  
+  // --- NEW LOGS FOR DROPDOWNS ---
+  const currentOp1Waveform = module.getParameter('op1Waveform');
+  const currentOp2Waveform = module.getParameter('op2Waveform');
+  const currentAlgorithm = module.getParameter('algorithm');
+
+  console.log(`FMSynthControls: Current 'op1Waveform' value (for select): ${currentOp1Waveform}`);
+  console.log(`FMSynthControls: Current 'op2Waveform' value (for select): ${currentOp2Waveform}`);
+  console.log(`FMSynthControls: Current 'algorithm' value (for select): ${currentAlgorithm}`);
+  // --- END NEW LOGS ---
+
+
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: '16px', padding: '8px'}}>
+      {/* Oscilloscope Visualizer - TEMPORARILY COMMENTED OUT FOR DEBUGGING */}
+      {/*
+      <div style={{ marginBottom: '16px', border: `1px solid ${inputBorder}`, borderRadius: '4px', overflow: 'hidden' }}>
+        {module.analyser && <OscilloscopeVisualizer analyserNode={module.analyser} canvasWidth={250} canvasHeight={100} />}
+      </div>
+      */}
+
+      {/* Global Frequency */}
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Base Frequency</label>
+        <input
+          type="range"
+          min="50"
+          max="2000"
+          value={module.getParameter('frequency')}
+          onChange={(e) => {
+            console.log(`FMSynthControls: 'frequency' onChange called with value: ${e.target.value}`);
+            onParameterChange(module.id, 'frequency', parseFloat(e.target.value));
+          }}
+          style={getSliderStyle(module.getParameter('frequency'), 50, 2000)}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{Math.round(module.getParameter('frequency'))}Hz</div>
+      </div>
+
+      {/* Algorithm Selector */}
+      <div>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Algorithm</label>
+        <select
+          value={currentAlgorithm} // Use the logged value
+          onChange={(e) => {
+            console.log(`FMSynthControls: 'algorithm' onChange called with value: ${e.target.value}`);
+            onParameterChange(module.id, 'algorithm', e.target.value);
+          }}
+          style={getSelectStyle()}
+        >
+          <option value="1->2">Op2 → Op1 (Standard FM)</option>
+          <option value="2->1">Op1 → Op2</option>
+          <option value="parallel">Parallel Sum</option>
+        </select>
+      </div>
+
+      {/* Operator 1 (Carrier) Controls */}
+      <div style={{marginTop: '16px', borderTop: `1px solid ${inputBorder}`, paddingTop: '16px'}}>
+        <h4 style={{fontSize: '0.85rem', fontWeight: '600', color: textColor, marginBottom: '12px'}}>Operator 1 (Carrier)</h4>
+        <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Ratio</label>
+          <input
+            type="range"
+            min="0.1"
+            max="10"
+            step="0.01"
+            value={module.getParameter('op1Ratio')}
+            onChange={(e) => {
+              console.log(`FMSynthControls: 'op1Ratio' onChange called with value: ${e.target.value}`);
+              onParameterChange(module.id, 'op1Ratio', parseFloat(e.target.value));
+            }}
+            style={getSliderStyle(module.getParameter('op1Ratio'), 0.1, 10)}
+          />
+          <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.getParameter('op1Ratio').toFixed(2)}</div>
+        </div>
+        <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Waveform</label>
+          <select
+            value={currentOp1Waveform} // Use the logged value
+            onChange={(e) => {
+              console.log(`FMSynthControls: 'op1Waveform' onChange called with value: ${e.target.value}`);
+              onParameterChange(module.id, 'op1Waveform', e.target.value);
+            }}
+            style={getSelectStyle()}
+          >
+            <option value="sine">Sine</option>
+            <option value="sawtooth">Sawtooth</option>
+            <option value="square">Square</option>
+            <option value="triangle">Triangle</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Operator 2 (Modulator) Controls */}
+      <div style={{marginTop: '16px', borderTop: `1px solid ${inputBorder}`, paddingTop: '16px'}}>
+        <h4 style={{fontSize: '0.85rem', fontWeight: '600', color: textColor, marginBottom: '12px'}}>Operator 2 (Modulator)</h4>
+        <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Ratio</label>
+          <input
+            type="range"
+            min="0.1"
+            max="10"
+            step="0.01"
+            value={module.getParameter('op2Ratio')}
+            onChange={(e) => {
+              console.log(`FMSynthControls: 'op2Ratio' onChange called with value: ${e.target.value}`);
+              onParameterChange(module.id, 'op2Ratio', parseFloat(e.target.value));
+            }}
+            style={getSliderStyle(module.getParameter('op2Ratio'), 0.1, 10)}
+          />
+          <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.getParameter('op2Ratio').toFixed(2)}</div>
+        </div>
+        <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Waveform</label>
+          <select
+            value={currentOp2Waveform} // Use the logged value
+            onChange={(e) => {
+              console.log(`FMSynthControls: 'op2Waveform' onChange called with value: ${e.target.value}`);
+              onParameterChange(module.id, 'op2Waveform', e.target.value);
+            }}
+            style={getSelectStyle()}
+          >
+            <option value="sine">Sine</option>
+            <option value="sawtooth">Sawtooth</option>
+            <option value="square">Square</option>
+            <option value="triangle">Triangle</option>
+          </select>
+        </div>
+        <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Modulation Index</label>
+          <input
+            type="range"
+            min="0"
+            max="1000" // High values for aggressive FM
+            step="1"
+            value={module.getParameter('op2ModIndex')}
+            onChange={(e) => {
+              console.log(`FMSynthControls: 'op2ModIndex' onChange called with value: ${e.target.value}`);
+              onParameterChange(module.id, 'op2ModIndex', parseFloat(e.target.value));
+            }}
+            style={getSliderStyle(module.getParameter('op2ModIndex'), 0, 1000)}
+          />
+          <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{Math.round(module.getParameter('op2ModIndex'))}</div>
+        </div>
+        {/* Feedback control (currently not fully implemented in audio graph) */}
+        {/* <div>
+          <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Feedback</label>
+          <input
+            type="range"
+            min="0"
+            max="0.99"
+            step="0.01"
+            value={module.parameters.op2Feedback.value}
+            onChange={(e) => onParameterChange(module.id, 'op2Feedback', parseFloat(e.target.value))}
+            style={getSliderStyle(module.parameters.op2Feedback.value, 0, 0.99)}
+          />
+          <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.parameters.op2Feedback.value.toFixed(2)}</div>
+        </div> */}
+      </div>
+
+      {/* Output Level */}
+      <div style={{marginTop: '16px', borderTop: `1px solid ${inputBorder}`, paddingTop: '16px'}}>
+        <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Output Level</label>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value={module.getParameter('outputLevel')}
+          onChange={(e) => {
+            console.log(`FMSynthControls: 'outputLevel' onChange called with value: ${e.target.value}`);
+            onParameterChange(module.id, 'outputLevel', parseFloat(e.target.value));
+          }}
+          style={getSliderStyle(module.getParameter('outputLevel'), 0, 1)}
+        />
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.getParameter('outputLevel').toFixed(2)}</div>
+      </div>
+    </div>
+  );
+};
+
+export default FMSynthControls;
