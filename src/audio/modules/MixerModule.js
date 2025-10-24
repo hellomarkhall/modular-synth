@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class MixerModule extends SynthModule {
   constructor(context, id) {
@@ -36,6 +37,17 @@ class MixerModule extends SynthModule {
     // Define outputs
     this.outputs = {
       'audio_out': this.outputGain // Master audio output
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in_1': 'AUDIO',
+      'audio_in_2': 'AUDIO',
+      'audio_in_3': 'AUDIO',
+      'audio_in_4': 'AUDIO'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
 
     // Set default values

@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class ChorusFlangerModule extends SynthModule {
     constructor(context, id) {
@@ -47,6 +48,14 @@ class ChorusFlangerModule extends SynthModule {
         };
         this.outputs = {
             'audio_out': this.outputMixer
+        };
+
+        // Define signal types
+        this.inputTypes = {
+            'audio_in': 'AUDIO'
+        };
+        this.outputTypes = {
+            'audio_out': 'AUDIO'
         };
 
         // Set default values (tuned for a noticeable chorus effect initially)

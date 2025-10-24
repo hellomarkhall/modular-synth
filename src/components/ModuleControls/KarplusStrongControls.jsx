@@ -106,9 +106,9 @@ const KarplusStrongControls = ({ module, onParameterChange }) => {
         </label>
         <input
           type="range"
-          min="100"
-          max="10000"
-          step="100"
+          min="200"
+          max="8000"
+          step="50"
           value={localDamping}
           onChange={(e) => {
             const newValue = parseFloat(e.target.value);
@@ -146,9 +146,9 @@ const KarplusStrongControls = ({ module, onParameterChange }) => {
         </label>
         <input
           type="range"
-          min="0.9"
-          max="0.999"
-          step="0.001"
+          min="0.8"
+          max="0.9999"
+          step="0.0001"
           value={localFeedback}
           onChange={(e) => {
             const newValue = parseFloat(e.target.value);
@@ -170,7 +170,7 @@ const KarplusStrongControls = ({ module, onParameterChange }) => {
           color: '#6b7280', 
           marginTop: '4px' 
         }}>
-          {module.getParameter('feedback').toFixed(3)}
+          {module.getParameter('feedback').toFixed(4)}
         </div>
       </div>
       

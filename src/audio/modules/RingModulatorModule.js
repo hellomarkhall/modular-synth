@@ -1,6 +1,7 @@
 // src/audio/modules/RingModulatorModule.js
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 /**
  * @class RingModulatorModule
@@ -66,11 +67,20 @@ export class RingModulatorModule extends SynthModule {
 
         // Define inputs and outputs for React Flow
         this.inputs = {
-            'audio_in': { node: this.input, type: 'audio', count: 1 },
-            'carrier_in': { node: this.carrierInput, type: 'audio', count: 1 }, // Carrier input is an AudioParam
+            'audio_in': this.input,
+            'carrier_in': this.carrierInput, // Carrier input is an AudioParam
         };
         this.outputs = {
-            'audio_out': { node: this.output, type: 'audio', count: 1 },
+            'audio_out': this.output,
+        };
+
+        // Define signal types
+        this.inputTypes = {
+            'audio_in': 'AUDIO',
+            'carrier_in': 'AUDIO'
+        };
+        this.outputTypes = {
+            'audio_out': 'AUDIO'
         };
 
         // Removed: this.setupPorts(); // This line was previously removed and should remain removed

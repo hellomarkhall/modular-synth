@@ -15,8 +15,13 @@ import React from 'react';
  * @param {RingModulatorControlsProps} props - The props for the component.
  */
 const RingModulatorControls = React.memo(({ module, onParameterChange }) => {
-    // Get current parameter values from the module instance
-    const currentOutputGain = module.getParameter('outputGain');
+    // Use local state for responsive UI
+    const [localOutputGain, setLocalOutputGain] = React.useState(module.getParameter('outputGain'));
+
+    // Sync local state with module when it changes
+    React.useEffect(() => {
+        setLocalOutputGain(module.getParameter('outputGain'));
+    }, [module]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '10px' }}>
@@ -30,8 +35,12 @@ const RingModulatorControls = React.memo(({ module, onParameterChange }) => {
                     min="0"
                     max="1"
                     step="0.01"
-                    value={currentOutputGain}
-                    onChange={(e) => onParameterChange(module.id, 'outputGain', parseFloat(e.target.value))}
+                    value={localOutputGain}
+                    onChange={(e) => {
+                        const newValue = parseFloat(e.target.value);
+                        setLocalOutputGain(newValue);
+                        onParameterChange(module.id, 'outputGain', newValue);
+                    }}
                     style={{
                         width: '100%',
                         height: '8px',

@@ -1,10 +1,29 @@
 // =========================================================
 // src/components/ModuleControls/WavetableOscillatorControls.jsx (New Feature)
 // =========================================================
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import OscilloscopeVisualizer from './OscilloscopeVisualizer.jsx'; 
 
 const WavetableOscillatorControls = ({ module, onParameterChange }) => {
+  // Local state for all parameters
+  const [localFrequency, setLocalFrequency] = useState(module.getParameter('frequency'));
+  const [localWavetableName, setLocalWavetableName] = useState(module.parameters.wavetableName.value);
+  const [localWavePosition, setLocalWavePosition] = useState(module.getParameter('wavePosition'));
+  const [localPhaseOffset, setLocalPhaseOffset] = useState(module.getParameter('phaseOffset'));
+  const [localPwm, setLocalPwm] = useState(module.getParameter('pwm'));
+  const [localInterpolation, setLocalInterpolation] = useState(module.parameters.interpolation.value);
+  const [localOutputLevel, setLocalOutputLevel] = useState(module.getParameter('outputLevel'));
+
+  // Sync local state with module when it changes
+  useEffect(() => {
+    setLocalFrequency(module.getParameter('frequency'));
+    setLocalWavetableName(module.parameters.wavetableName.value);
+    setLocalWavePosition(module.getParameter('wavePosition'));
+    setLocalPhaseOffset(module.getParameter('phaseOffset'));
+    setLocalPwm(module.getParameter('pwm'));
+    setLocalInterpolation(module.parameters.interpolation.value);
+    setLocalOutputLevel(module.getParameter('outputLevel'));
+  }, [module]);
   // Define a custom color scheme for this advanced module
   const textColor = '#e5e7eb'; // Light gray for text
   const labelColor = '#9ca3af'; // Slightly darker gray for labels
@@ -50,19 +69,27 @@ const WavetableOscillatorControls = ({ module, onParameterChange }) => {
           type="range"
           min="20"
           max="2000"
-          value={module.getParameter('frequency')}
-          onChange={(e) => onParameterChange(module.id, 'frequency', parseFloat(e.target.value))}
-          style={getSliderStyle(module.getParameter('frequency'), 20, 2000)}
+          value={localFrequency}
+          onChange={(e) => {
+            const newValue = parseFloat(e.target.value);
+            setLocalFrequency(newValue);
+            onParameterChange(module.id, 'frequency', newValue);
+          }}
+          style={getSliderStyle(localFrequency, 20, 2000)}
         />
-        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{Math.round(module.getParameter('frequency'))}Hz</div>
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{Math.round(localFrequency)}Hz</div>
       </div>
 
       {/* Wavetable Selection */}
       <div>
         <label style={{display: 'block', fontSize: '0.75rem', color: labelColor, marginBottom: '8px', fontWeight: '500'}}>Wavetable</label>
         <select
-          value={module.parameters.wavetableName.value}
-          onChange={(e) => onParameterChange(module.id, 'wavetableName', e.target.value)}
+          value={localWavetableName}
+          onChange={(e) => {
+            const newValue = e.target.value;
+            setLocalWavetableName(newValue);
+            onParameterChange(module.id, 'wavetableName', newValue);
+          }}
           style={getSelectStyle()}
         >
           {wavetableNames.map(name => (
@@ -79,11 +106,15 @@ const WavetableOscillatorControls = ({ module, onParameterChange }) => {
           min="0"
           max="1"
           step="0.001"
-          value={module.parameters.wavePosition.value}
-          onChange={(e) => onParameterChange(module.id, 'wavePosition', parseFloat(e.target.value))}
-          style={getSliderStyle(module.parameters.wavePosition.value, 0, 1)}
+          value={localWavePosition}
+          onChange={(e) => {
+            const newValue = parseFloat(e.target.value);
+            setLocalWavePosition(newValue);
+            onParameterChange(module.id, 'wavePosition', newValue);
+          }}
+          style={getSliderStyle(localWavePosition, 0, 1)}
         />
-        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.parameters.wavePosition.value.toFixed(3)}</div>
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{localWavePosition.toFixed(3)}</div>
       </div>
 
       {/* Phase Offset */}
@@ -94,11 +125,15 @@ const WavetableOscillatorControls = ({ module, onParameterChange }) => {
           min="0"
           max="1"
           step="0.001"
-          value={module.parameters.phaseOffset.value}
-          onChange={(e) => onParameterChange(module.id, 'phaseOffset', parseFloat(e.target.value))}
-          style={getSliderStyle(module.parameters.phaseOffset.value, 0, 1)}
+          value={localPhaseOffset}
+          onChange={(e) => {
+            const newValue = parseFloat(e.target.value);
+            setLocalPhaseOffset(newValue);
+            onParameterChange(module.id, 'phaseOffset', newValue);
+          }}
+          style={getSliderStyle(localPhaseOffset, 0, 1)}
         />
-        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{module.parameters.phaseOffset.value.toFixed(3)}</div>
+        <div style={{fontSize: '0.75rem', textAlign: 'center', color: textColor, marginTop: '4px'}}>{localPhaseOffset.toFixed(3)}</div>
       </div>
 
       {/* NEW: PWM */}

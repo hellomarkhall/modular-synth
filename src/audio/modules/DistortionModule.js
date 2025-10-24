@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class DistortionModule extends SynthModule {
     constructor(context, id) {
@@ -16,6 +17,14 @@ class DistortionModule extends SynthModule {
         };
         this.outputs = {
             'audio_out': this.gainNode
+        };
+
+        // Define signal types
+        this.inputTypes = {
+            'audio_in': 'AUDIO'
+        };
+        this.outputTypes = {
+            'audio_out': 'AUDIO'
         };
 
         this.setDistortionCurve(this.parameters.amount.value);

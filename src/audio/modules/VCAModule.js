@@ -1,4 +1,5 @@
-import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js'; // Import the base class, ensure .js extension
 
 class VCAModule extends SynthModule {
   constructor(context, id) {
@@ -12,10 +13,19 @@ class VCAModule extends SynthModule {
     
     this.inputs = {
       'audio_in': this.gainNode, // Audio input to the VCA
-      'cv_in': this.gainNode.gain // Control voltage input for gain (modulates the gain AudioParam)
+      'gain_in': this.gainNode.gain // Control voltage input for gain (modulates the gain AudioParam)
     };
     this.outputs = {
       'audio_out': this.gainNode // Audio output from the VCA
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'gain_in': 'CV',
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO',
     };
     
     this.gainNode.gain.value = 0.5; // Default gain

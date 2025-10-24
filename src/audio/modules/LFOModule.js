@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class LFOModule extends SynthModule {
   constructor(context, id) {
@@ -18,6 +19,12 @@ class LFOModule extends SynthModule {
     this.inputs = {}; // LFO typically doesn't have audio inputs
     this.outputs = {
       'cv_out': this.gainNode // Control voltage output
+    };
+
+    // Define signal types
+    this.inputTypes = {};
+    this.outputTypes = {
+      'cv_out': 'CV'
     };
     
     this.oscillator.frequency.value = 2; // Default LFO frequency (2 Hz)

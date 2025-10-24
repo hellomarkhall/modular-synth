@@ -1,6 +1,7 @@
 // src/audio/modules/QuantizerModule.js
 
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class QuantizerModule extends SynthModule { // Changed from export default
   constructor(context, id) { // Changed audioCtx to context for consistency
@@ -22,6 +23,14 @@ class QuantizerModule extends SynthModule { // Changed from export default
     // Output: 'cv_out' for the quantized control voltage (frequency)
     this.outputs = {
       'cv_out': this.quantizerNode, // Output comes directly from the worklet node
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'cv_in': 'CV'
+    };
+    this.outputTypes = {
+      'cv_out': 'FREQUENCY'
     };
 
     // === Parameters for UI Binding ===

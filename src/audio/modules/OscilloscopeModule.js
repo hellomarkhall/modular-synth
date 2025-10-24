@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 // Oscilloscope Module (New)
 // This module represents the final output to the speakers.
@@ -23,6 +24,14 @@ class OscilloscopeModule extends SynthModule {
     };
     this.outputs = {
       'audio_out': this.outputNode // Audio output from the module
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     }; 
 
     this.parameters = {

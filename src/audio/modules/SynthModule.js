@@ -12,6 +12,8 @@ class SynthModule extends EventTarget {
     this.id = id;
     this.inputs = {}; // To be populated by subclasses
     this.outputs = {}; // To be populated by subclasses
+    this.inputTypes = {}; // Signal types for inputs
+    this.outputTypes = {}; // Signal types for outputs
     this.parameters = {}; // To be populated by subclasses
     this.position = { x: 0, y: 0 }; // Default position for React Flow
     this.dragHandle = '.custom-drag-handle'; // Default drag handle class

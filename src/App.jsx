@@ -4,6 +4,7 @@
 
 import React from 'react';
 import MainApp from './MainApp.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import './index.css';
 import '@xyflow/react/dist/style.css';
 
@@ -43,7 +44,8 @@ const App = () => {
     } = useMidi(audioManager, modules, connections, DEBUG);
     
     return (
-        <MainApp
+        <ErrorBoundary>
+            <MainApp
             // Pass all the state and handler functions as props to MainApp
             audioManager={audioManager}
             modules={modules}
@@ -90,6 +92,7 @@ const App = () => {
             requestMidiAccess={requestMidiAccess}
             handleMidiInputChange={handleMidiInputChange}
         />
+        </ErrorBoundary>
     );
 };
 

@@ -6,6 +6,7 @@
 // communicating with it via the message port.
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class WasmWavefolderModule extends SynthModule {
   constructor(context, id) {
@@ -50,6 +51,14 @@ class WasmWavefolderModule extends SynthModule {
 
       this.outputs = {
         'audio_out': this.outputGain,
+      };
+
+      // Define signal types
+      this.inputTypes = {
+        'audio_in': 'AUDIO'
+      };
+      this.outputTypes = {
+        'audio_out': 'AUDIO'
       };
 
       // Listen for messages from the AudioWorklet

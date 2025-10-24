@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class VCFModule extends SynthModule {
   constructor(context, id) {
@@ -18,6 +19,15 @@ class VCFModule extends SynthModule {
     };
     this.outputs = {
       'audio_out': this.filter // Audio output from the filter
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'freq_cv': 'FREQUENCY'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
     
     this.filter.frequency.value = 100; // Default cutoff frequency (very low for immediate effect)

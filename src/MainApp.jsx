@@ -4,6 +4,7 @@
 import React, { useState, useRef, useEffect, useCallback, memo, useLayoutEffect } from 'react';
 import { ChaosOscModule } from './audio/modules/ChaosOscModule.js';
 import { ReactFlow, addEdge, applyNodeChanges, applyEdgeChanges, Controls, Background, MiniMap } from '@xyflow/react';
+import { areSignalTypesCompatible, getSignalType } from './utils/signalTypes.js';
 
 // Import components
 import CustomModuleNode from './components/CustomModuleNode.jsx';
@@ -11,7 +12,8 @@ import Header from './components/Header.jsx';
 import SavePatchModal from './components/Modals/SavePatchModal.jsx';
 import LoadPatchModal from './components/Modals/LoadPatchModal.jsx';
 import ModuleBrowser from './components/ModuleBrowser.jsx';
-import { demoPatches } from './constants/demoPatches.js';
+
+
 
 // Import Lucide React icons for module categories
 import { Radio, SlidersHorizontal, Waves, Sigma, Cog, LayoutGrid, Keyboard, Clock, Sparkles, X } from 'lucide-react';
@@ -98,47 +100,105 @@ const MainApp = (props) => {
   
   const onConnect = useCallback(
     (connection) => {
-      const newColor = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981'][Math.floor(Math.random() * 4)];
-      
-      const audioConnection = audioManager.connect(
-        connection.source,
-        connection.sourceHandle,
-        connection.target,
-        connection.targetHandle
-      );
-
-      if (audioConnection) {
-        const reactFlowEdgeId = crypto.randomUUID();
-        setEdges((eds) => addEdge({
-          id: reactFlowEdgeId,
-          source: connection.source,
-          sourceHandle: connection.sourceHandle,
-          target: connection.target,
-          targetHandle: connection.targetHandle,
-          animated: true,
-          type: 'smoothstep',
-          style: { strokeWidth: 3, stroke: newColor }
-        }, eds));
-
-        setConnections(prev => [...prev, {
-          id: reactFlowEdgeId,
-          audioGraphId: audioConnection.id,
-          sourceId: connection.source,
-          sourceOutput: connection.sourceHandle,
-          targetId: connection.target,
-          targetInput: connection.targetHandle,
-          color: newColor,
-        }]);
-        if (DEBUG) {
-          console.log(`New connection created: ${connection.source}:${connection.sourceHandle} → ${connection.target}:${connection.targetHandle} with color ${newColor}`);
+      try {
+        // Validate connection object
+        if (!connection || !connection.source || !connection.target || !connection.sourceHandle || !connection.targetHandle) {
+          console.error('Invalid connection object:', connection);
+          setSaveStatus('Error: Invalid connection parameters.');
+          setTimeout(() => setSaveStatus(null), 3000);
+          return;
         }
-        setSaveStatus('Connection made successfully!');
-        setTimeout(() => setSaveStatus(null), 2000);
-      } else {
-        if (DEBUG) {
-          console.warn('Failed to create audio connection via AudioManager. React Flow edge not added.');
+
+        // Get source and target modules to check signal type compatibility
+        const sourceModule = audioManager.modules.get(connection.source);
+        const targetModule = audioManager.modules.get(connection.target);
+        
+        if (!sourceModule || !targetModule) {
+          console.error('Connection failed: Module not found', {
+            source: connection.source,
+            target: connection.target,
+            sourceFound: !!sourceModule,
+            targetFound: !!targetModule
+          });
+          setSaveStatus('Error: Source or target module not found.');
+          setTimeout(() => setSaveStatus(null), 3000);
+          return;
         }
-        setSaveStatus('Error: Failed to create connection. Please check module compatibility.');
+
+        // Validate that the handles exist
+        if (!sourceModule.outputs || !sourceModule.outputs[connection.sourceHandle]) {
+          console.error(`Source output '${connection.sourceHandle}' not found on module ${connection.source}`);
+          setSaveStatus(`Error: Output '${connection.sourceHandle}' not found.`);
+          setTimeout(() => setSaveStatus(null), 3000);
+          return;
+        }
+
+        if (!targetModule.inputs || !targetModule.inputs[connection.targetHandle]) {
+          console.error(`Target input '${connection.targetHandle}' not found on module ${connection.target}`);
+          setSaveStatus(`Error: Input '${connection.targetHandle}' not found.`);
+          setTimeout(() => setSaveStatus(null), 3000);
+          return;
+        }
+
+        const outputType = sourceModule.outputTypes?.[connection.sourceHandle] || 'CV';
+        const inputType = targetModule.inputTypes?.[connection.targetHandle] || 'CV';
+        
+        // Check signal type compatibility
+        if (!areSignalTypesCompatible(outputType, inputType)) {
+          console.warn(`Signal type mismatch: ${outputType} → ${inputType}`);
+          setSaveStatus(`Error: Cannot connect ${outputType} output to ${inputType} input. Check signal types.`);
+          setTimeout(() => setSaveStatus(null), 5000);
+          return;
+        }
+
+        // Use signal type color for the connection
+        const signalTypeColor = sourceModule.outputTypes?.[connection.sourceHandle] 
+          ? getSignalType(outputType).color 
+          : '#3b82f6';
+        
+        const audioConnection = audioManager.connect(
+          connection.source,
+          connection.sourceHandle,
+          connection.target,
+          connection.targetHandle
+        );
+
+        if (audioConnection) {
+          const reactFlowEdgeId = crypto.randomUUID();
+          setEdges((eds) => addEdge({
+            id: reactFlowEdgeId,
+            source: connection.source,
+            sourceHandle: connection.sourceHandle,
+            target: connection.target,
+            targetHandle: connection.targetHandle,
+            animated: true,
+            type: 'smoothstep',
+            style: { strokeWidth: 3, stroke: signalTypeColor }
+          }, eds));
+
+          setConnections(prev => [...prev, {
+            id: reactFlowEdgeId,
+            audioGraphId: audioConnection.id,
+            sourceId: connection.source,
+            sourceOutput: connection.sourceHandle,
+            targetId: connection.target,
+            targetInput: connection.targetHandle,
+            color: signalTypeColor,
+          }]);
+          
+          if (DEBUG) {
+            console.log(`✓ Connection created: ${connection.source}:${connection.sourceHandle} → ${connection.target}:${connection.targetHandle} (${outputType} → ${inputType})`);
+          }
+          setSaveStatus('Connection made successfully!');
+          setTimeout(() => setSaveStatus(null), 2000);
+        } else {
+          console.error('AudioManager failed to create connection');
+          setSaveStatus('Error: Failed to create audio connection. Check console for details.');
+          setTimeout(() => setSaveStatus(null), 5000);
+        }
+      } catch (error) {
+        console.error('Error creating connection:', error);
+        setSaveStatus('Error: Connection failed due to unexpected error.');
         setTimeout(() => setSaveStatus(null), 5000);
       }
     },
@@ -244,6 +304,7 @@ const MainApp = (props) => {
         midiStatus={midiStatus}
         requestMidiAccess={requestMidiAccess}
         handleMidiInputChange={handleMidiInputChange}
+
       />
 
       <SavePatchModal
@@ -263,7 +324,6 @@ const MainApp = (props) => {
         showLoadModal={showLoadModal}
         setShowLoadModal={setShowLoadModal}
         savedPatches={savedPatches}
-        demoPatches={demoPatches}
         applyLoadedPatch={applyLoadedPatch}
       />
       
@@ -289,7 +349,12 @@ const MainApp = (props) => {
       <div style={{flex: '1', display: 'flex', overflow: 'hidden'}}>
         <div style={{flex: '1', padding: '24px', overflowY: 'auto', backgroundColor: '#f3f4f6'}}>
           <div style={{width: '100%', height: '100%', display: 'flex', flexDirection: 'column'}}>
-            <ModuleBrowser onAddModuleToCenter={handleAddModule} isAudioWorkletsReady={isAudioWorkletsReady}/>
+            <ModuleBrowser 
+              onAddModuleToCenter={handleAddModule} 
+              isAudioWorkletsReady={isAudioWorkletsReady}
+              isTutorialActive={false}
+              tutorial={null}
+            />
 
             {modules.length === 0 ? (
               <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', height: '256px', color: '#6b7280', backgroundColor: '#fff', borderRadius: '5px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06)', border: '1px solid #e5e7eb'}}>

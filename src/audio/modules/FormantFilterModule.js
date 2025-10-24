@@ -1,5 +1,6 @@
 // src/audio/modules/FormantFilterModule.js
 import { SynthModule } from './SynthModule.js'; // Ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 /**
  * Implements a Formant Filter module to simulate vowel-like filtering.
@@ -71,6 +72,19 @@ class FormantFilterModule extends SynthModule {
     // Outputs
     this.outputs = {
       'audio_out': this.outputGain,
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'cv_vowel': 'CV',
+      'cv_spread': 'CV',
+      'cv_resonance': 'CV',
+      'cv_mix': 'CV',
+      'cv_gain': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
 
     console.log(`FormantFilterModule ${id} initialized.`);

@@ -10,11 +10,53 @@ import {Clock, Cog, Keyboard, LayoutGrid, Radio, Sigma, SlidersHorizontal, Spark
 
 const getModuleInfo = (type) => {
   const moduleInfoMap = {
-    'FrFT': { icon: <Sigma size={16} />, description: 'Fractional Fourier Transform - Advanced spectral processing' },
-    'ChaosOsc': { icon: <Sigma size={16} />, description: 'Lorenz chaos oscillator (WASM) — organic drones & textures' },
-    'AlphaSynth': { icon: <Sigma size={16} />, description: 'Alpha-Synthesis - α-stable generator' },
+    // Oscillators & Sound Sources
+    'VCO': { icon: <Waves size={16} />, description: 'Voltage Controlled Oscillator - Generate basic waveforms (sine, saw, square, triangle)' },
+    'LFO': { icon: <Waves size={16} />, description: 'Low Frequency Oscillator - Modulation source for creating vibrato, tremolo, and movement' },
+    'Noise': { icon: <Radio size={16} />, description: 'White Noise Generator - Random signal source for percussion and texture' },
+    'WavetableOsc': { icon: <Waves size={16} />, description: 'Wavetable Oscillator - Morphing between complex waveforms for evolving timbres' },
+    'FMSynth': { icon: <Waves size={16} />, description: 'FM Synthesizer - Frequency modulation synthesis for bell-like and metallic sounds' },
+    'TB303': { icon: <Waves size={16} />, description: 'TB-303 Emulation - Classic acid bass synthesizer with resonant filter' },
+    'KarplusStrong': { icon: <Waves size={16} />, description: 'Karplus-Strong Synthesis - Physical modeling for plucked string sounds' },
+    'GranularSynthesis': { icon: <Sparkles size={16} />, description: 'Granular Synthesizer - Break audio into grains for texture and time-stretching' },
+    'ChaosOsc': { icon: <Sigma size={16} />, description: 'Lorenz Chaos Oscillator - Organic, unpredictable waveforms using chaos mathematics' },
+    'AlphaSynth': { icon: <Sigma size={16} />, description: 'Alpha-Stable Synthesis - Advanced stochastic sound generation' },
+    
+    // Filters
+    'VCF': { icon: <SlidersHorizontal size={16} />, description: 'Voltage Controlled Filter - Shape sound by removing frequencies (low-pass, high-pass)' },
+    'LadderFilter': { icon: <SlidersHorizontal size={16} />, description: 'Moog Ladder Filter - Classic analog-style resonant filter with warm character' },
+    'FormantFilter': { icon: <SlidersHorizontal size={16} />, description: 'Formant Filter - Vocal-like filtering that emphasizes speech frequencies' },
+    'Wavefolder': { icon: <SlidersHorizontal size={16} />, description: 'Wave Folder - Add harmonics by folding waveforms for aggressive distortion' },
+    'WasmWavefolder': { icon: <SlidersHorizontal size={16} />, description: 'WASM Wave Folder - High-performance wave folding with WebAssembly' },
+    
+    // Amplifiers & Dynamics
+    'VCA': { icon: <LayoutGrid size={16} />, description: 'Voltage Controlled Amplifier - Control volume and amplitude modulation' },
+    'ADSR': { icon: <LayoutGrid size={16} />, description: 'ADSR Envelope - Shape sounds over time (Attack, Decay, Sustain, Release)' },
+    'Mixer': { icon: <LayoutGrid size={16} />, description: 'Audio Mixer - Combine multiple audio signals with individual level control' },
+    
+    // Effects
+    'Delay': { icon: <Clock size={16} />, description: 'Digital Delay - Echo and repeat effects with feedback control' },
+    'Distortion': { icon: <Radio size={16} />, description: 'Distortion - Add harmonic saturation and overdrive to signals' },
+    'ChorusFlanger': { icon: <Waves size={16} />, description: 'Chorus/Flanger - Modulated delay for thickness, movement, and swoosh effects' },
+    
+    // Sequencers & Timing
+    'StepSequencer': { icon: <Keyboard size={16} />, description: 'Step Sequencer - Program rhythmic patterns and melodic sequences' },
+    'MultiTrackSequencer': { icon: <Keyboard size={16} />, description: 'Multi-Track Sequencer - Advanced sequencer with multiple independent tracks' },
+    'Clock': { icon: <Clock size={16} />, description: 'Master Clock - Synchronize timing across multiple sequencers and modules' },
+    
+    // Utilities
+    'Quantizer': { icon: <LayoutGrid size={16} />, description: 'CV Quantizer - Snap control voltages to musical scales and notes' },
+    'Logic': { icon: <Cog size={16} />, description: 'Logic Gates - Boolean operations (AND, OR, NOT) for gate signal processing' },
+    'RingModulator': { icon: <Radio size={16} />, description: 'Ring Modulator - Multiply two signals for metallic and bell-like timbres' },
+    
+    // Analysis & Output
+    'Oscilloscope': { icon: <LayoutGrid size={16} />, description: 'Oscilloscope - Visualize audio waveforms in real-time' },
+    'SoundOut': { icon: <Radio size={16} />, description: 'Audio Output - Final output to speakers or headphones' },
+    
+    // Advanced Processing
+    'FrFT': { icon: <Sigma size={16} />, description: 'Fractional Fourier Transform - Advanced spectral processing and analysis' },
   };
-  return moduleInfoMap[type] || { icon: <Cog size={16} />, description: 'Unknown module type' };
+  return moduleInfoMap[type] || { icon: <Cog size={16} />, description: 'Audio processing module' };
 };
 
 const ModuleBrowser = ({ onAddModuleToCenter, isTutorialActive, tutorial, isAudioWorkletsReady }) => {

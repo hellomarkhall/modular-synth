@@ -16,17 +16,27 @@ const ROOT_NOTES = [
 ];
 
 const QuantizerControls = ({ module, onParameterChange }) => {
-  // Get current values using module.getParameter (which fetches from the actual module instance)
-  const currentScale = module.getParameter('scale');
-  const currentRootNote = module.getParameter('rootNote');
+  // Use local state for responsive UI
+  const [localScale, setLocalScale] = React.useState(module.getParameter('scale'));
+  const [localRootNote, setLocalRootNote] = React.useState(module.getParameter('rootNote'));
+
+  // Sync local state with module when it changes
+  React.useEffect(() => {
+    setLocalScale(module.getParameter('scale'));
+    setLocalRootNote(module.getParameter('rootNote'));
+  }, [module]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '8px' }}>
       <div>
         <label style={{ display: 'block', fontSize: '0.75rem', color: '#4b5563', marginBottom: '8px', fontWeight: '500' }}>Scale</label>
         <select
-          value={currentScale}
-          onChange={(e) => onParameterChange(module.id, 'scale', e.target.value)}
+          value={localScale}
+          onChange={(e) => {
+            const newValue = e.target.value;
+            setLocalScale(newValue);
+            onParameterChange(module.id, 'scale', newValue);
+          }}
           style={{ width: '100%', backgroundColor: '#fff', border: '1px solid #d1d5db', fontSize: '0.75rem', borderRadius: '6px', padding: '8px 4px' }}
         >
           {SCALES.map(scale => (
@@ -38,8 +48,12 @@ const QuantizerControls = ({ module, onParameterChange }) => {
       <div>
         <label style={{ display: 'block', fontSize: '0.75rem', color: '#4b5563', marginBottom: '8px', fontWeight: '500' }}>Root Note</label>
         <select
-          value={currentRootNote}
-          onChange={(e) => onParameterChange(module.id, 'rootNote', e.target.value)}
+          value={localRootNote}
+          onChange={(e) => {
+            const newValue = e.target.value;
+            setLocalRootNote(newValue);
+            onParameterChange(module.id, 'rootNote', newValue);
+          }}
           style={{ width: '100%', backgroundColor: '#fff', border: '1px solid #d1d5db', fontSize: '0.75rem', borderRadius: '6px', padding: '8px 4px' }}
         >
           {ROOT_NOTES.map(note => (

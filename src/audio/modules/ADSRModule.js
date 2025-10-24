@@ -2,7 +2,8 @@
 // src/audio/modules/ADSRModule.js
 // REFACTORED: Now accepts an optional `startTime` parameter for precise scheduling.
 // =========================================================
-import { SynthModule } from './SynthModule.js'; // Ensure .js extension
+import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js'; // Ensure .js extension
 
 class ADSRModule extends SynthModule {
   constructor(context, id) {
@@ -26,6 +27,7 @@ class ADSRModule extends SynthModule {
     // if an AudioWorklet or similar listener were implemented.
     this.gateInputNode = context.createGain();
     this.gateInputNode.gain.value = 0; // Start with no gate signal
+    this.lastGateInput = 0; // For gate edge detection
     
     this.inputs = {
       'gate_in': this.gateInputNode // Gate input for triggering the ADSR
@@ -33,8 +35,45 @@ class ADSRModule extends SynthModule {
     this.outputs = {
       'cv_out': this.envelopeNode // Control voltage output (the envelope shape)
     };
+
+    // Define signal types
+    this.inputTypes = {
+      'gate_in': 'GATE',
+    };
+    this.outputTypes = {
+      'cv_out': 'CV',
+    };
     
     this.envelopeNode.gain.value = 0; // Start with gain at 0
+    
+    // Add gate detection for automatic triggering
+    this.gateAnalyser = this.context.createAnalyser();
+    this.gateAnalyser.fftSize = 32;
+    this.gateAnalyser.smoothingTimeConstant = 0;
+    this.gateInputNode.connect(this.gateAnalyser);
+    
+    this.gateBuffer = new Float32Array(this.gateAnalyser.frequencyBinCount);
+    this.intervalId = setInterval(() => {
+      this.gateAnalyser.getFloatTimeDomainData(this.gateBuffer);
+      let sum = 0;
+      for (let i = 0; i < this.gateBuffer.length; i++) {
+        sum += this.gateBuffer[i] * this.gateBuffer[i];
+      }
+      const gateValue = Math.sqrt(sum / this.gateBuffer.length);
+      
+      // Trigger on rising edge
+      if (gateValue > 0.1 && this.lastGateInput <= 0.1) {
+        console.log(`ADSR ${this.id}: Gate trigger detected! RMS: ${gateValue}`);
+        this.trigger();
+      }
+      // Release on falling edge
+      else if (gateValue <= 0.1 && this.lastGateInput > 0.1) {
+        console.log(`ADSR ${this.id}: Gate release detected! RMS: ${gateValue}`);
+        this.release();
+      }
+      this.lastGateInput = gateValue;
+    }, 5);
+    
     console.log(`ADSRModule ${id} initialized. Envelope gain: ${this.envelopeNode.gain.value}`);
   }
 
@@ -80,6 +119,24 @@ class ADSRModule extends SynthModule {
       // Call super.setParameter for any parameters that might be AudioParams (though none currently in ADSR)
       super.setParameter(name, value);
     }
+  }
+
+  // Dispose method to clean up resources
+  dispose() {
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+    }
+    if (this.gateAnalyser) {
+      this.gateAnalyser.disconnect();
+    }
+    if (this.gateInputNode) {
+      this.gateInputNode.disconnect();
+    }
+    if (this.envelopeNode) {
+      this.envelopeNode.disconnect();
+    }
+    super.dispose();
+    console.log(`ADSRModule ${this.id} disposed`);
   }
 }
 

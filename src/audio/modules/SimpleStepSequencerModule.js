@@ -3,6 +3,7 @@
 // =========================================================
 import { SynthModule } from './SynthModule.js';
 import { midiNoteToFrequency } from '../../utils/midiUtils.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 /**
  * @class SimpleStepSequencerModule
@@ -35,6 +36,13 @@ class SimpleStepSequencerModule extends SynthModule {
     this.outputs = {
       'gate_out': this.gateOutNode,
       'pitch_cv_out': this.pitchCvOutNode
+    };
+
+    // Define signal types
+    this.inputTypes = {};
+    this.outputTypes = {
+      'gate_out': 'GATE',
+      'pitch_cv_out': 'FREQUENCY'
     };
 
     this.parameters = {

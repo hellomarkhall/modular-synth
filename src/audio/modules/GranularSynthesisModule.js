@@ -6,6 +6,7 @@
 // ensuring the algorithm runs on a dedicated audio thread for stability.
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class GranularSynthesisModule extends SynthModule {
   constructor(context, id) {
@@ -75,6 +76,18 @@ class GranularSynthesisModule extends SynthModule {
     // Define outputs.
     this.outputs = {
       'audio_out': this.outputGain,
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'position_cv': 'CV',
+      'grain_size_cv': 'CV',
+      'density_cv': 'CV',
+      'pitch_cv': 'CV',
+      'audio_in': 'AUDIO'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
     
     console.log(`GranularSynthesisModule ${id} initialized successfully`);

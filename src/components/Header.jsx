@@ -3,6 +3,7 @@
 // =========================================================
 import React from 'react';
 import { Play, Volume2, VolumeX, Pause, Save, FolderOpen } from 'lucide-react';
+import SignalTypeLegend from './SignalTypeLegend.jsx';
 
 const Header = ({
   startAudio,
@@ -30,7 +31,7 @@ const Header = ({
         <div style={{display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0}}>
           <h1 style={{fontSize: '1.1rem', fontWeight: '700', color: '#1f2937', fontFamily: 'Poppins, sans-serif', flexShrink: 0}}>Modular Synthesizer</h1>
           <span style={{fontSize: '0.75rem', color: '#6b7280', fontWeight: '500'}}>Built by Mark Hall</span>
-          <span style={{fontSize: '0.75rem', color: '#6b7280', fontWeight: '500'}}>v5.13.2</span>
+          <span style={{fontSize: '0.75rem', color: '#6b7280', fontWeight: '500'}}>v5.14.0</span>
         </div>
 
         <div style={{display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flexGrow: 1, justifyContent: 'flex-end'}}>
@@ -86,6 +87,9 @@ const Header = ({
             <FolderOpen size={14} />
             {isLoadingPatches ? 'Loading...' : 'Load'}
           </button>
+
+          {/* Signal Types Legend */}
+          <SignalTypeLegend />
 
           {/* NEW: MIDI Control Panel - Integrated directly into button row, frame removed */}
           <div style={{display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, padding: '0px 0px', margin: '0 0'}}> {/* Removed border, borderRadius, boxShadow, adjusted padding/margin */}

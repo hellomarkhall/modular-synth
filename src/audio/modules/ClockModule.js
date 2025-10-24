@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class ClockModule extends SynthModule {
   constructor(context, id) {
@@ -22,8 +23,15 @@ class ClockModule extends SynthModule {
 
     // Define outputs
     this.outputs = {
-      'gate_out': this.gateOutNode,
+      'clock_out': this.gateOutNode,
       'trigger_out': this.triggerOutNode
+    };
+
+    // Define signal types
+    this.inputTypes = {};
+    this.outputTypes = {
+      'clock_out': 'CLOCK',
+      'trigger_out': 'GATE',
     };
 
     // Set initial output values to 0
@@ -44,12 +52,12 @@ class ClockModule extends SynthModule {
   }
 
   scheduleTick(time) {
-    // Gate output: high for a portion of the beat
+    // Clock output: high for a portion of the beat
     const beatDuration = 60.0 / this.tempo; // Duration of one beat in seconds
-    const gateLength = 0.8; // Gate is high for 80% of the beat duration
+    const gateLength = 0.5; // Clock is high for 50% of the beat duration
 
-    this.gateOutNode.gain.setValueAtTime(1, time); // Gate high
-    this.gateOutNode.gain.setValueAtTime(0, time + beatDuration * gateLength); // Gate low
+    this.gateOutNode.gain.setValueAtTime(1, time); // Clock high
+    this.gateOutNode.gain.setValueAtTime(0, time + beatDuration * gateLength); // Clock low
 
     // Trigger output: short pulse
     const triggerDuration = 0.01; // 10ms pulse
@@ -105,6 +113,19 @@ class ClockModule extends SynthModule {
     } else {
       super.setParameter(param, value); // Call super for any other parameters (e.g., AudioParams)
     }
+  }
+
+  // Dispose method to clean up resources
+  dispose() {
+    this.stop(); // Stop the clock and clear intervals
+    if (this.gateOutNode) {
+      this.gateOutNode.disconnect();
+    }
+    if (this.triggerOutNode) {
+      this.triggerOutNode.disconnect();
+    }
+    super.dispose();
+    console.log(`ClockModule ${this.id} disposed`);
   }
 }
 

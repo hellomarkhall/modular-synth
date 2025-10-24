@@ -2,6 +2,7 @@
 // src/audio/modules/LogicModule.js
 // =========================================================
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 /**
  * @class LogicModule
@@ -40,6 +41,15 @@ class LogicModule extends SynthModule {
 
     this.outputs = {
       'gate_out': this.outputCV,
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'gate_in_a': 'GATE',
+      'gate_in_b': 'GATE'
+    };
+    this.outputTypes = {
+      'gate_out': 'GATE'
     };
 
     // This is the processing function that updates the output based on inputs

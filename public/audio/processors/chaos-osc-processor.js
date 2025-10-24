@@ -8,7 +8,8 @@ function clamp(v,a,b){return v<a?a:(v>b?b:v);}
 function reseed(){
   x = (Math.random()*2-1)*0.02 + 0.01;
   y = (Math.random()*2-1)*0.02;
-  z = (Math.random()*2-1)*0.02; makeupEnv = 1.0;
+  z = (Math.random()*2-1)*0.02;
+  makeupEnv = 1.0;
 }
 
 class ChaosOscProcessor extends AudioWorkletProcessor {
@@ -111,10 +112,21 @@ class ChaosOscProcessor extends AudioWorkletProcessor {
       for(let s=0;s<sub;s++){
         this.rk4Step(this.sS, this.rS, this.bS, dt);
       }
+
       let raw = x*0.035 + y*0.02 + z*0.01;
-      const hp = raw - dcXPrev + 0.995*dcYPrev; dcXPrev = raw; dcYPrev = hp;
-      const shaped = Math.tanh(hp);
+
+      raw += (Math.random()-0.5) * 1e-12;
+
+      const hp = raw - dcXPrev + 0.995*dcYPrev;
+      dcXPrev = raw;
+      dcYPrev = hp;
+
+      let shaped = Math.tanh(hp);
+
+      if (Math.abs(shaped) < 1e-20) shaped = 0.0;
+
       let v = shaped * this.gS * makeupEnv;
+
       L[i]=v; if(R) R[i]=v;
       rmsAcc += v*v;
       const a = Math.abs(v); if(a>peak) peak=a;
@@ -126,7 +138,7 @@ class ChaosOscProcessor extends AudioWorkletProcessor {
 
     if(rms < 1e-6 || peak < 1e-6){
       silentBlocks++;
-      if (silentBlocks>=1){ reseed(); silentBlocks=0; }
+      if(silentBlocks>=1){ reseed(); silentBlocks=0; }
     } else {
       silentBlocks=0;
     }

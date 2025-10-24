@@ -61,6 +61,16 @@ class FMSynthModule extends SynthModule { // Changed from export default
     this.outputs = {
       'audio_out': this.output, // Main audio output of the FM synth
     };
+
+    // Define signal types
+    this.inputTypes = {
+      'mod_in': 'CV',
+      'base_freq_cv': 'FREQUENCY'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
+    };
+
     console.log(`FMSynthModule ${id}: Inputs and Outputs defined.`);
 
     // === Parameters for UI Binding ===

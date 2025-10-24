@@ -7,6 +7,7 @@
 import React, { memo } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { X } from 'lucide-react';
+import { getSignalType } from '../utils/signalTypes.js';
 
 // NEW: Import the centralized ModuleControls mapping
 import { ModuleControls } from './ModuleControls/ModuleControlsFactory.js';
@@ -114,57 +115,87 @@ const CustomModuleNode = memo(({ id, data, isConnectable }) => {
 
       <div style={{ padding: '8px 12px', borderTop: '1px solid #ccc', fontSize: '0.75rem', color: '#000000' }}>
         <h5 style={{ marginBottom: '4px', fontWeight: 'bold', color: '#333' }}>INPUTS</h5>
-        {Object.entries(module.inputs).map(([key], index) => (
-          <div key={key} style={{
-            display: 'flex',
-            alignItems: 'center',
-            marginBottom: '4px',
-            position: 'relative',
-            paddingLeft: '10px'
-          }}>
-            <span>{key.replace(/_/g, ' ').toUpperCase()}</span>
-            <Handle
-              type="target"
-              position={Position.Left}
-              id={key}
-              style={{
-                ...handleStyle,
-                left: -15,
-                top: '50%',
-                transform: 'translateY(-50%)'
-              }}
-              isConnectable={isConnectable}
-            />
-          </div>
-        ))}
+        {Object.entries(module.inputs).map(([key], index) => {
+          const signalType = getSignalType(module.inputTypes?.[key] || 'CV');
+          return (
+            <div key={key} style={{
+              display: 'flex',
+              alignItems: 'center',
+              marginBottom: '4px',
+              position: 'relative',
+              paddingLeft: '10px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  color: signalType.color,
+                  minWidth: '16px',
+                  textAlign: 'center'
+                }}>
+                  {signalType.symbol}
+                </span>
+                <span>{key.replace(/_/g, ' ').toUpperCase()}</span>
+              </div>
+              <Handle
+                type="target"
+                position={Position.Left}
+                id={key}
+                style={{
+                  ...handleStyle,
+                  backgroundColor: signalType.color,
+                  left: -15,
+                  top: '50%',
+                  transform: 'translateY(-50%)'
+                }}
+                isConnectable={isConnectable}
+              />
+            </div>
+          );
+        })}
       </div>
 
       <div style={{ padding: '8px 12px', borderTop: '1px solid #ccc', fontSize: '0.75rem', color: '#000000' }}>
         <h5 style={{ marginBottom: '4px', fontWeight: 'bold', color: '#333' }}>OUTPUTS</h5>
-        {Object.entries(module.outputs).map(([key], index) => (
-          <div key={key} style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            marginBottom: '4px',
-            position: 'relative',
-            paddingRight: '10px'
-          }}>
-            <span>{key.replace(/_/g, ' ').toUpperCase()}</span>
-            <Handle
-              type="source"
-              position={Position.Right}
-              id={key}
-              style={{
-                ...handleStyle,
-                right: -15,
-                top: '50%',
-                transform: 'translateY(-50%)'
-              }}
-              isConnectable={isConnectable}
-            />
-          </div>
-        ))}
+        {Object.entries(module.outputs).map(([key], index) => {
+          const signalType = getSignalType(module.outputTypes?.[key] || 'CV');
+          return (
+            <div key={key} style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              marginBottom: '4px',
+              position: 'relative',
+              paddingRight: '10px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span>{key.replace(/_/g, ' ').toUpperCase()}</span>
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  color: signalType.color,
+                  minWidth: '16px',
+                  textAlign: 'center'
+                }}>
+                  {signalType.symbol}
+                </span>
+              </div>
+              <Handle
+                type="source"
+                position={Position.Right}
+                id={key}
+                style={{
+                  ...handleStyle,
+                  backgroundColor: signalType.color,
+                  right: -15,
+                  top: '50%',
+                  transform: 'translateY(-50%)'
+                }}
+                isConnectable={isConnectable}
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

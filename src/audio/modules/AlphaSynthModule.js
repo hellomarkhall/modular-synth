@@ -6,6 +6,7 @@
 // via a WebAssembly binary.
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class AlphaSynthModule extends SynthModule {
   constructor(context, id) {
@@ -58,6 +59,16 @@ class AlphaSynthModule extends SynthModule {
     
     this.outputs = {
       'audio_out': this.outputGain,
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'gain_cv': 'CV',
+      'alpha_cv': 'CV',
+      'sweep_speed_cv': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
     
     this.audioWorkletNode.port.onmessage = (event) => {

@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class DelayModule extends SynthModule {
     constructor(context, id) {
@@ -42,6 +43,14 @@ class DelayModule extends SynthModule {
         };
         this.outputs = {
             'audio_out': this.outputMixer // Module's primary audio output
+        };
+
+        // Define signal types
+        this.inputTypes = {
+            'audio_in': 'AUDIO'
+        };
+        this.outputTypes = {
+            'audio_out': 'AUDIO'
         };
 
         this.delayNode.delayTime.value = 0.8; // Default delay time (adjusted)

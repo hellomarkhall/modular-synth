@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class NoiseModule extends SynthModule {
     constructor(context, id) {
@@ -26,6 +27,13 @@ class NoiseModule extends SynthModule {
         this.outputs = {
             'audio_out': this.gainNode
         };
+
+        // Define signal types
+        this.inputTypes = {};
+        this.outputTypes = {
+            'audio_out': 'AUDIO'
+        };
+
         this.gainNode.gain.value = 0.5; // Default gain
         console.log(`NoiseModule ${id} initialized. Noise started.`);
     }

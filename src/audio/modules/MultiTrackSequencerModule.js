@@ -1,5 +1,6 @@
 import { SynthModule } from './SynthModule.js'; // Ensure .js extension
 import { midiNoteToFrequency } from '../../utils/midiUtils.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class MultiTrackSequencerModule extends SynthModule {
   constructor(context, id, onNoteTrigger) {
@@ -46,6 +47,15 @@ class MultiTrackSequencerModule extends SynthModule {
       this.outputs[`track${index + 1}_gate_out`] = track.gateOutNode;
       this.outputs[`track${index + 1}_pitch_cv_out`] = track.pitchCvOutNode;
       this.outputs[`track${index + 1}_velocity_cv_out`] = track.velocityCvOutNode;
+    });
+
+    // Define signal types
+    this.inputTypes = {};
+    this.outputTypes = {};
+    this.tracks.forEach((track, index) => {
+      this.outputTypes[`track${index + 1}_gate_out`] = 'GATE';
+      this.outputTypes[`track${index + 1}_pitch_cv_out`] = 'FREQUENCY';
+      this.outputTypes[`track${index + 1}_velocity_cv_out`] = 'CV';
     });
 
     // Define parameters for React Flow / UI

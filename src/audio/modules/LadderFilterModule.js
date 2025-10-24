@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class LadderFilterModule extends SynthModule { // Renamed class
   constructor(context, id) {
@@ -45,6 +46,15 @@ class LadderFilterModule extends SynthModule { // Renamed class
     // audio_out: The output of the last filter in the chain
     this.outputs = {
       'audio_out': this.filter4
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'freq_cv': 'FREQUENCY'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
 
     // Set default values

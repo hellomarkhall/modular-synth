@@ -91,6 +91,8 @@ export const useAudioManager = (DEBUG) => {
   }, [audioManager.context, DEBUG]);
 
   const handleSequencerNoteTrigger = useCallback((sourceId, freq, velocityNormalized, time, gateLength) => {
+    console.log(`handleSequencerNoteTrigger called: sourceId=${sourceId}, freq=${freq}Hz, vel=${velocityNormalized}, time=${time}`);
+    
     // FIX: The original code had a bug here where it was not correctly filtering for the module types.
     // This has been refactored to correctly find and trigger modules based on their type and connections.
     
@@ -109,7 +111,7 @@ export const useAudioManager = (DEBUG) => {
       .map(c => audioManager.modules.get(c.targetId));
 
     const connectedVcoModules = pitchConnections
-      .filter(c => modules.find(m => m.id === c.targetId && m.type === 'VCO'))
+      .filter(c => modules.find(m => m.id === c.targetId && m.type === 'VCO') && c.targetInput === 'frequency_in')
       .map(c => audioManager.modules.get(c.targetId));
 
     const connectedWavetableModules = pitchConnections
@@ -121,7 +123,7 @@ export const useAudioManager = (DEBUG) => {
       .map(c => audioManager.modules.get(c.targetId));
       
     const connectedKarplusStrongModules = gateConnections
-      .filter(c => modules.find(m => m.id === c.targetId && m.type === 'KarplusStrong'))
+      .filter(c => modules.find(m => m.id === c.targetId && m.type === 'KarplusStrong') && c.targetInput === 'gate_in')
       .map(c => audioManager.modules.get(c.targetId));
 
     const connectedTb303Modules = pitchConnections
@@ -154,7 +156,9 @@ export const useAudioManager = (DEBUG) => {
       m.setParameter('gain', velocityNormalized);
     });
 
+    console.log(`Found ${connectedKarplusStrongModules.length} connected KarplusStrong modules`);
     connectedKarplusStrongModules.forEach(m => {
+      console.log(`Triggering KarplusStrong module ${m.id} with freq=${freq}Hz, vel=${velocityNormalized}`);
       m.trigger(time, freq, velocityNormalized);
     });
 
@@ -178,86 +182,136 @@ export const useAudioManager = (DEBUG) => {
   }, [modules, connections, audioManager.modules]);
 
   const handleParameterChange = useCallback((moduleId, parameter, value) => {
-    setModules(prevModules => {
-      return prevModules.map(m => {
-        if (m.id === moduleId) {
-          const moduleInstance = audioManager.modules.get(moduleId);
-          if (!moduleInstance) {
-            console.error(`Module instance ${moduleId} not found in AudioManager.`);
-            return m;
-          }
-
-          moduleInstance.setParameter(parameter, value);
-
-          const newModuleStateForReact = { ...m };
-
-          // This logic has been simplified and unified. It checks for a parameter's existence
-          // and updates its value in the new React state object, ensuring a re-render.
-          if (newModuleStateForReact.parameters.hasOwnProperty(parameter)) {
-              if (moduleInstance.parameters[parameter] instanceof AudioParam) {
-                  // For AudioParams, we just store the new numerical value directly in the React state.
-                  newModuleStateForReact.parameters = {
-                      ...newModuleStateForReact.parameters,
-                      [parameter]: value
-                  };
-              } else if (typeof newModuleStateForReact.parameters[parameter] === 'object' && newModuleStateForReact.parameters[parameter] !== null && 'value' in newModuleStateForReact.parameters[parameter]) {
-                  // For plain objects with a 'value' property, we create a new object to ensure a re-render.
-                  newModuleStateForReact.parameters = {
-                      ...newModuleStateForReact.parameters,
-                      [parameter]: { ...newModuleStateForReact.parameters[parameter], value: value }
-                  };
-              } else {
-                  // For other simple parameters (strings, numbers, etc.), we update the value directly.
-                  newModuleStateForReact.parameters = {
-                      ...newModuleStateForReact.parameters,
-                      [parameter]: value
-                  };
-              }
-          }
-          return newModuleStateForReact;
-        }
-        return m;
-      });
-    });
-  }, [audioManager]);
-  
-  const handleAddModuleToCenter = useCallback((type, position = null) => {
-    // NEW: AlphaSynth is an AudioWorklet module, so add it here.
-    if (['Quantizer', 'KarplusStrong', 'WasmWavefolder', 'GranularSynthesis', 'FrFT', 'AlphaSynth'].includes(type) && !isAudioWorkletsReady) {
-      console.error(`Attempted to add module '${type}' before AudioWorklets were ready.`);
-      return;
-    }
-
-    const id = `${type}_${Date.now()}`;
-    let moduleInstance;
-    const newPosition = position || { x: Math.random() * 500, y: Math.random() * 300 };
-
-    if (type === 'SoundOut') {
-      if (!masterGainRef.current) return;
-      if (modules.some(m => m.type === 'SoundOut')) {
-        console.warn("Only one Sound Out module allowed.");
+    try {
+      // Validate inputs
+      if (!moduleId || !parameter || value === undefined || value === null) {
+        console.error('Invalid parameter change request:', { moduleId, parameter, value });
         return;
       }
-      moduleInstance = createModuleInstance(type, audioManager.context, id, masterGainRef.current);
-    } else if (type === 'StepSequencer') {
-      moduleInstance = createModuleInstance(type, audioManager.context, id, (trackIndex, freq, velocityNormalized, time, gateLength) => {
-        handleSequencerNoteTrigger(id, freq, velocityNormalized, time, gateLength);
-      });
-    } else if (type === 'MultiTrackSequencer') {
-      moduleInstance = createModuleInstance(type, audioManager.context, id, handleSequencerNoteTrigger);
-    } else {
-      moduleInstance = createModuleInstance(type, audioManager.context, id);
-    }
-    
-    if (!moduleInstance) return;
-    
-    moduleInstance.position = newPosition;
-    moduleInstance.dragHandle = '.custom-drag-handle';
 
-    audioManager.addModule(id, moduleInstance);
-    setModules(prev => [...prev, moduleInstance]);
-    
-  }, [audioManager, modules, masterGainRef, handleSequencerNoteTrigger, isAudioWorkletsReady, setModules]);
+      setModules(prevModules => {
+        return prevModules.map(m => {
+          if (m.id === moduleId) {
+            const moduleInstance = audioManager.modules.get(moduleId);
+            if (!moduleInstance) {
+              console.error(`Module instance ${moduleId} not found in AudioManager.`);
+              return m;
+            }
+
+            try {
+              // Validate parameter exists on module
+              if (!moduleInstance.parameters || !moduleInstance.parameters.hasOwnProperty(parameter)) {
+                console.warn(`Parameter '${parameter}' not found on module ${moduleId} (${moduleInstance.type})`);
+                return m;
+              }
+
+              // Set parameter on module instance
+              moduleInstance.setParameter(parameter, value);
+
+              // Update React state
+              const newModuleStateForReact = { ...m };
+
+              if (newModuleStateForReact.parameters && newModuleStateForReact.parameters.hasOwnProperty(parameter)) {
+                  if (moduleInstance.parameters[parameter] instanceof AudioParam) {
+                      // For AudioParams, store the numerical value
+                      newModuleStateForReact.parameters = {
+                          ...newModuleStateForReact.parameters,
+                          [parameter]: value
+                      };
+                  } else if (typeof newModuleStateForReact.parameters[parameter] === 'object' && 
+                             newModuleStateForReact.parameters[parameter] !== null && 
+                             'value' in newModuleStateForReact.parameters[parameter]) {
+                      // For objects with 'value' property
+                      newModuleStateForReact.parameters = {
+                          ...newModuleStateForReact.parameters,
+                          [parameter]: { ...newModuleStateForReact.parameters[parameter], value: value }
+                      };
+                  } else {
+                      // For simple parameters
+                      newModuleStateForReact.parameters = {
+                          ...newModuleStateForReact.parameters,
+                          [parameter]: value
+                      };
+                  }
+              }
+              return newModuleStateForReact;
+            } catch (error) {
+              console.error(`Error setting parameter ${parameter} on module ${moduleId}:`, error);
+              return m;
+            }
+          }
+          return m;
+        });
+      });
+    } catch (error) {
+      console.error('Error in handleParameterChange:', error);
+    }
+  }, [audioManager]);
+  
+  const handleAddModuleToCenter = useCallback((type, position = null, forcedId = null) => {
+    try {
+      // Check for AudioWorklet dependencies
+      const workletModules = ['Quantizer', 'KarplusStrong', 'WasmWavefolder', 'GranularSynthesis', 'FrFT', 'AlphaSynth', 'ChaosOsc'];
+      if (workletModules.includes(type) && !isAudioWorkletsReady) {
+        console.error(`Cannot add module '${type}': AudioWorklets not ready. Please wait for initialization to complete.`);
+        return null;
+      }
+
+      // Validate module type
+      if (!type || typeof type !== 'string') {
+        console.error('Invalid module type provided:', type);
+        return null;
+      }
+
+      const id = forcedId || `${type}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      let moduleInstance;
+      const newPosition = position || { 
+        x: 50 + (modules.length % 5) * 150, // Arrange in a grid pattern
+        y: 50 + Math.floor(modules.length / 5) * 120 
+      };
+
+      // Special handling for specific module types
+      if (type === 'SoundOut') {
+        if (!masterGainRef.current) {
+          console.error('Cannot create SoundOut: Master gain node not available');
+          return null;
+        }
+        if (modules.some(m => m.type === 'SoundOut')) {
+          console.warn("Only one Sound Out module allowed.");
+          return null;
+        }
+        moduleInstance = createModuleInstance(type, audioManager.context, id, masterGainRef.current);
+      } else if (type === 'StepSequencer') {
+        moduleInstance = createModuleInstance(type, audioManager.context, id, (trackIndex, freq, velocityNormalized, time, gateLength) => {
+          handleSequencerNoteTrigger(id, freq, velocityNormalized, time, gateLength);
+        });
+      } else if (type === 'MultiTrackSequencer') {
+        moduleInstance = createModuleInstance(type, audioManager.context, id, handleSequencerNoteTrigger);
+      } else {
+        moduleInstance = createModuleInstance(type, audioManager.context, id);
+      }
+      
+      if (!moduleInstance) {
+        console.error(`Failed to create module instance for type: ${type}`);
+        return null;
+      }
+      
+      // Set module properties
+      moduleInstance.position = newPosition;
+      moduleInstance.dragHandle = '.custom-drag-handle';
+      
+      // Add to audio manager and state
+      audioManager.addModule(id, moduleInstance);
+      setModules(prev => [...prev, moduleInstance]);
+      
+      console.log(`Successfully created module: ${type} (${id})`);
+      return moduleInstance;
+      
+    } catch (error) {
+      console.error(`Error creating module ${type}:`, error);
+      return null;
+    }
+  },[audioManager, modules, masterGainRef, handleSequencerNoteTrigger, isAudioWorkletsReady, setModules]);
   
   const handleRemoveModule = useCallback((moduleId) => {
     const connectionsToRemove = connections.filter(
@@ -277,36 +331,61 @@ export const useAudioManager = (DEBUG) => {
 
   useEffect(() => {
     const initAudio = async () => {
-      if (!audioManager.context) {
-        audioManager.context = new (window.AudioContext || window.webkitAudioContext)();
-        if (DEBUG) console.log('AudioContext created:', audioManager.context.state);
-        
-        // NEW: frft-processor is added to the worklet loading array.
-        const workletsLoaded = await audioManager.loadAudioWorklets([
-            '/audio/processors/wavefolder-processor.js',
-            '/audio/processors/quantizer-processor.js',
-            '/audio/processors/karplus-strong-processor.js',
-            '/audio/processors/granular-synthesis-processor.js',
-            '/audio/processors/frft-processor.js',
-            '/audio/processors/alpha-synth-processor.js',
-            '/audio/processors/chaos-osc-processor.js', // NEW: Add the AlphaSynth processor
-        ]);
-        setIsAudioWorkletsReady(workletsLoaded);
-        if (workletsLoaded && !audioWorkletSuccessShown.current) {
-            audioWorkletSuccessShown.current = true;
-        }
-        if (!masterGainRef.current) {
-          masterGainRef.current = audioManager.context.createGain();
-          masterGainRef.current.connect(audioManager.context.destination);
-          masterGainRef.current.gain.value = masterVolume;
-          audioManager.setMasterGainNode(masterGainRef.current);
-          if (DEBUG) console.log('Master Gain Node created and connected to destination.');
-        }
+      try {
+        if (!audioManager.context) {
+          // Check for Web Audio API support
+          if (!window.AudioContext && !window.webkitAudioContext) {
+            console.error('Web Audio API is not supported in this browser');
+            return;
+          }
+          
+          audioManager.context = new (window.AudioContext || window.webkitAudioContext)();
+          if (DEBUG) console.log('AudioContext created:', audioManager.context.state);
+          
+          // Load AudioWorklets with better error handling
+          const workletsLoaded = await audioManager.loadAudioWorklets([
+              '/audio/processors/wavefolder-processor.js',
+              '/audio/processors/quantizer-processor.js',
+              '/audio/processors/karplus-strong-processor.js',
+              '/audio/processors/granular-synthesis-processor.js',
+              '/audio/processors/frft-processor.js',
+              '/audio/processors/alpha-synth-processor.js',
+              '/audio/processors/chaos-osc-processor.js',
+          ]);
+          
+          setIsAudioWorkletsReady(workletsLoaded);
+          if (workletsLoaded && !audioWorkletSuccessShown.current) {
+              audioWorkletSuccessShown.current = true;
+              if (DEBUG) console.log('AudioWorklets loaded successfully');
+          } else if (!workletsLoaded) {
+              console.warn('Some or all AudioWorklets failed to load. Advanced modules may not work.');
+          }
+          
+          // Create master gain node with error handling
+          if (!masterGainRef.current) {
+            try {
+              masterGainRef.current = audioManager.context.createGain();
+              masterGainRef.current.connect(audioManager.context.destination);
+              masterGainRef.current.gain.value = masterVolume;
+              audioManager.setMasterGainNode(masterGainRef.current);
+              if (DEBUG) console.log('Master Gain Node created and connected to destination.');
+            } catch (error) {
+              console.error('Failed to create master gain node:', error);
+            }
+          }
 
-        audioManager.context.onstatechange = () => {
-          if (DEBUG) console.log('AudioContext state changed to:', audioManager.context.state);
-          setAudioContextState(audioManager.context.state);
-        };
+          // Set up state change listener with error handling
+          audioManager.context.onstatechange = () => {
+            try {
+              if (DEBUG) console.log('AudioContext state changed to:', audioManager.context.state);
+              setAudioContextState(audioManager.context.state);
+            } catch (error) {
+              console.error('Error handling AudioContext state change:', error);
+            }
+          };
+        }
+      } catch (error) {
+        console.error('Failed to initialize audio system:', error);
       }
 
       if (audioManager.context.state === 'suspended') {

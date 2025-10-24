@@ -6,6 +6,7 @@
 // ensuring the algorithm runs on a dedicated audio thread for stability.
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class KarplusStrongModule extends SynthModule {
   constructor(context, id) {
@@ -66,29 +67,58 @@ class KarplusStrongModule extends SynthModule {
     this.parameters.damping.setValueAtTime(2000, currentTime);
     this.parameters.feedback.setValueAtTime(0.995, currentTime);
     
-    // Define inputs. 'trigger_in' will be used for gate/sequencer signals.
+    // Define inputs with clear, consistent naming
     this.inputs = {
-      // FIX: The `audio_in` port is not needed for a synthesizer module, which generates its own sound.
-      'freq_cv': this.audioWorkletNode.parameters.get('frequency'),
-      'damping_cv': this.audioWorkletNode.parameters.get('damping'),
-      'feedback_cv': this.audioWorkletNode.parameters.get('feedback'),
-      'trigger_in': this.triggerInputNode,
+      'frequency_in': this.audioWorkletNode.parameters.get('frequency'),
+      'damping_in': this.audioWorkletNode.parameters.get('damping'),
+      'feedback_in': this.audioWorkletNode.parameters.get('feedback'),
+      'gate_in': this.triggerInputNode,
     };
     
-    // Define outputs.
+    // Define outputs with clear naming
     this.outputs = {
       'audio_out': this.outputGain,
     };
+
+    // Define signal types for inputs and outputs
+    this.inputTypes = {
+      'frequency_in': 'FREQUENCY',
+      'damping_in': 'CV',
+      'feedback_in': 'CV',
+      'gate_in': 'GATE',
+    };
+
+    this.outputTypes = {
+      'audio_out': 'AUDIO',
+    };
     
-    // A simple polling loop to detect a rising edge on the trigger input.
-    // This is a reliable pattern for this kind of event detection from a CV input.
+    // Create an AnalyserNode to detect gate signals from ConstantSource
+    this.gateAnalyser = this.context.createAnalyser();
+    this.gateAnalyser.fftSize = 32; // Small FFT for fast response
+    this.gateAnalyser.smoothingTimeConstant = 0;
+    
+    // Connect the trigger input through the analyser for detection
+    this.triggerInputNode.connect(this.gateAnalyser);
+    
+    // Use AnalyserNode to detect gate changes
+    this.gateBuffer = new Float32Array(this.gateAnalyser.frequencyBinCount);
     this.intervalId = setInterval(() => {
-      const gateValue = this.triggerInputNode.gain.value;
+      this.gateAnalyser.getFloatTimeDomainData(this.gateBuffer);
+      // Get RMS value for more reliable detection
+      let sum = 0;
+      for (let i = 0; i < this.gateBuffer.length; i++) {
+        sum += this.gateBuffer[i] * this.gateBuffer[i];
+      }
+      const gateValue = Math.sqrt(sum / this.gateBuffer.length);
+      
       if (gateValue > 0.1 && this.lastGateInput <= 0.1) {
-        this.trigger();
+        console.log(`KarplusStrong ${this.id}: Gate trigger detected! RMS: ${gateValue}`);
+        // Get the current frequency from the frequency input
+        const currentFreq = this.audioWorkletNode.parameters.get('frequency').value;
+        this.trigger(this.context.currentTime, currentFreq, this.getParameter('pluckAmplitude'));
       }
       this.lastGateInput = gateValue;
-    }, 10);
+    }, 5); // Poll every 5ms for responsive triggering
     
     console.log(`KarplusStrongModule ${id} initialized successfully`);
   }
@@ -167,6 +197,9 @@ class KarplusStrongModule extends SynthModule {
     }
     if (this.outputGain) {
       this.outputGain.disconnect();
+    }
+    if (this.gateAnalyser) {
+      this.gateAnalyser.disconnect();
     }
     this.triggerInputNode.disconnect();
     super.dispose();

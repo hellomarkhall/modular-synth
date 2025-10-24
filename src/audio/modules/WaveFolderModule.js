@@ -1,4 +1,5 @@
 import { SynthModule } from './SynthModule.js'; // Ensure .js extension
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class WavefolderModule extends SynthModule {
   constructor(context, id) {
@@ -44,6 +45,16 @@ class WavefolderModule extends SynthModule {
     // Outputs:
     this.outputs = {
       'audio_out': this.outputGain // Main audio output
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'fold_cv': 'CV',
+      'offset_cv': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
 
     // Set default values

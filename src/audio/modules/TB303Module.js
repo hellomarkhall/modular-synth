@@ -49,6 +49,16 @@ class TB303Module extends SynthModule {
     this.outputs = {
       'audio_out': this.gainNode,
     };
+
+    // Define signal types
+    this.inputTypes = {
+      'freq_cv': 'FREQUENCY',
+      'cutoff_cv': 'FREQUENCY',
+      'accent_cv': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
+    };
     
     console.log(`TB303Module ${id} initialized with Sawtooth waveform.`);
   }

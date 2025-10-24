@@ -72,6 +72,17 @@ class WavetableOscillatorModule extends SynthModule {
       'audio_out': this.outputGain,
     };
 
+    // Define signal types
+    this.inputTypes = {
+      'freq_cv': 'FREQUENCY',
+      'wave_pos_cv': 'CV',
+      'phase_offset_cv': 'CV',
+      'pwm_cv': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
+    };
+
     // Connect freq_cv directly to the oscillator's frequency AudioParam
     this.freqCvGain.connect(this.oscillator.frequency); 
     

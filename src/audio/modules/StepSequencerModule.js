@@ -4,6 +4,7 @@
 // =========================================================
 import { SynthModule } from './SynthModule.js'; 
 import { midiNoteToFrequency } from '../../utils/midiUtils.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 // StepSequencer Module
 class StepSequencerModule extends SynthModule {
@@ -33,11 +34,18 @@ class StepSequencerModule extends SynthModule {
     this.lastClockInput = 0;
     
     // Web Audio API nodes for output
-    this.gateOutNode = context.createGain(); 
+    // Create a constant source for the gate output that we can control
+    this.gateOutNode = context.createConstantSource();
+    this.gateOutNode.start();
+    this.gateOutNode.offset.value = 0; // Start at 0
+    
     this.pitchCvOutNode = context.createConstantSource(); 
     this.pitchCvOutNode.start(); 
+    this.pitchCvOutNode.offset.value = 0; // Start at 0
+    
     this.cvOutNode = context.createConstantSource(); // New node for per-step CV output
     this.cvOutNode.start();
+    this.cvOutNode.offset.value = 0; // Start at 0
     
     // Clock input gain node for detecting external clock pulses
     this.clockInputNode = context.createGain();
@@ -51,6 +59,17 @@ class StepSequencerModule extends SynthModule {
       'gate_out': this.gateOutNode,
       'pitch_cv_out': this.pitchCvOutNode,
       'cv_out': this.cvOutNode,
+    };
+
+    // Define signal types for inputs and outputs
+    this.inputTypes = {
+      'clock_in': 'CLOCK',
+    };
+
+    this.outputTypes = {
+      'gate_out': 'GATE',
+      'pitch_cv_out': 'FREQUENCY',
+      'cv_out': 'CV',
     };
 
     // Parameters for React component to read
@@ -69,6 +88,7 @@ class StepSequencerModule extends SynthModule {
     // Schedule notes in the future
     while (this.nextNoteTime < this.context.currentTime + this.scheduleAheadTime) {
       const stepIndex = this.currentStepIndex;
+      console.log(`StepSequencer ${this.id}: Scheduling step ${stepIndex} at time ${this.nextNoteTime} (current: ${this.context.currentTime})`);
       this.scheduleNote(stepIndex, this.nextNoteTime);
       
       // Calculate next note time
@@ -136,18 +156,20 @@ class StepSequencerModule extends SynthModule {
     if (step.active) {
       const freq = midiNoteToFrequency(step.note);
       
+      console.log(`StepSequencer ${this.id}: Scheduling step ${stepIndex}, freq: ${freq}Hz, gate: 1, time: ${time}`);
+      
       // FIX: The original code did not pass velocity and gateLength to the onNoteTrigger callback.
       // Now it passes all required arguments for a complete signal.
       this.onNoteTrigger(this.id, freq, step.velocity / 127, time, step.gateLength); 
 
       // Trigger our internal CV outputs
-      this.gateOutNode.gain.setValueAtTime(1, time); 
-      this.gateOutNode.gain.setValueAtTime(0, time + step.gateLength); 
+      this.gateOutNode.offset.setValueAtTime(1, time); 
+      this.gateOutNode.offset.setValueAtTime(0, time + step.gateLength); 
       this.pitchCvOutNode.offset.setValueAtTime(freq, time); 
       this.cvOutNode.offset.setValueAtTime(step.cvValue, time);
     } else {
       // Deactivate gate and pitch CV if step is inactive
-      this.gateOutNode.gain.setValueAtTime(0, time);
+      this.gateOutNode.offset.setValueAtTime(0, time);
       this.pitchCvOutNode.offset.setValueAtTime(0, time);
       this.cvOutNode.offset.setValueAtTime(0, time);
     }
@@ -159,6 +181,8 @@ class StepSequencerModule extends SynthModule {
     this.currentStepIndex = 0;
     this.nextNoteTime = this.context.currentTime;
     
+    console.log(`StepSequencerModule ${this.id} starting with tempo ${this.tempo}, isExternalClock: ${this.isExternalClock}`);
+    
     if (this.isExternalClock) {
       // Use requestAnimationFrame for a more performant polling loop
       this.pollClockInput();
@@ -166,24 +190,34 @@ class StepSequencerModule extends SynthModule {
     } else {
       // Use requestAnimationFrame for the internal timing loop
       this.schedulerLoop();
-      console.log(`StepSequencerModule ${this.id} started with internal clock.`);
+      console.log(`StepSequencerModule ${this.id} started with internal clock at ${this.context.currentTime}`);
     }
   }
 
   stop() {
     if (!this.isPlaying) return;
     this.isPlaying = false;
-    cancelAnimationFrame(this.animationFrameId);
-    this.animationFrameId = null;
+    
+    // Clean up animation frame
+    if (this.animationFrameId) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    
     this.currentStepIndex = 0;
     
     // Immediately reset outputs to prevent hanging notes
-    this.gateOutNode.gain.cancelScheduledValues(this.context.currentTime);
-    this.gateOutNode.gain.setValueAtTime(0, this.context.currentTime);
-    this.pitchCvOutNode.offset.cancelScheduledValues(this.context.currentTime);
-    this.pitchCvOutNode.offset.setValueAtTime(0, this.context.currentTime);
-    this.cvOutNode.offset.cancelScheduledValues(this.context.currentTime);
-    this.cvOutNode.offset.setValueAtTime(0, this.context.currentTime);
+    try {
+      this.gateOutNode.offset.cancelScheduledValues(this.context.currentTime);
+      this.gateOutNode.offset.setValueAtTime(0, this.context.currentTime);
+      this.pitchCvOutNode.offset.cancelScheduledValues(this.context.currentTime);
+      this.pitchCvOutNode.offset.setValueAtTime(0, this.context.currentTime);
+      this.cvOutNode.offset.cancelScheduledValues(this.context.currentTime);
+      this.cvOutNode.offset.setValueAtTime(0, this.context.currentTime);
+    } catch (error) {
+      console.warn(`Error resetting StepSequencer outputs:`, error);
+    }
+    
     this.lastClockInput = 0;
     console.log(`StepSequencerModule ${this.id} stopped.`);
   }
@@ -216,6 +250,35 @@ class StepSequencerModule extends SynthModule {
     } else {
       super.setParameter(param, value);
     }
+  }
+
+  // Dispose method to clean up resources
+  dispose() {
+    this.stop(); // Stop the sequencer and clean up animation frames
+    
+    try {
+      // Disconnect and stop all audio nodes
+      if (this.gateOutNode) {
+        this.gateOutNode.stop();
+        this.gateOutNode.disconnect();
+      }
+      if (this.pitchCvOutNode) {
+        this.pitchCvOutNode.stop();
+        this.pitchCvOutNode.disconnect();
+      }
+      if (this.cvOutNode) {
+        this.cvOutNode.stop();
+        this.cvOutNode.disconnect();
+      }
+      if (this.clockInputNode) {
+        this.clockInputNode.disconnect();
+      }
+    } catch (error) {
+      console.warn(`Error disposing StepSequencer nodes:`, error);
+    }
+    
+    super.dispose();
+    console.log(`StepSequencerModule ${this.id} disposed`);
   }
 }
 

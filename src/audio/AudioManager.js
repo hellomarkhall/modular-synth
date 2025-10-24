@@ -7,12 +7,18 @@ class AudioManager {
     this.context = null; // The Web Audio API AudioContext
     this.modules = new Map(); // Stores ALL active audio modules by their ID
     this.connections = []; // Stores ALL logical connections as an array
-    this.isPlaying = false; // Tracks if audio is currently playing (though not directly used for playback state here)
+    this.isPlaying = false; // Tracks if audio is currently playing (though not directly used for playbook state here)
     this.masterGainNode = null; // Reference to the global master gain node
     this.currentMasterOutputNode = null; // Tracks which specific audio node is connected to master
 
     // Flag to ensure AudioWorklets are loaded only once
     this.audioWorkletsLoaded = false;
+    
+    // Audio protection system
+    this.protectionLimiter = null; // Limiter to prevent loud pops
+    this.protectionCompressor = null; // Compressor for additional protection
+    this.emergencyMute = false; // Emergency mute flag
+    this.lastPeakTime = 0; // Track when last peak occurred
   }
 
   // Initializes the AudioContext. It will resume if suspended (e.g., due to browser policies).
@@ -34,31 +40,168 @@ class AudioManager {
    */
   async loadAudioWorklets(workletUrls) {
     if (this.audioWorkletsLoaded || !this.context) {
-      // console.log('AudioWorklets already loaded or context not ready.');
-      return;
+      console.log('AudioWorklets already loaded or context not ready.');
+      return this.audioWorkletsLoaded;
     }
+    
+    if (!Array.isArray(workletUrls) || workletUrls.length === 0) {
+      console.warn('No AudioWorklet URLs provided');
+      return false;
+    }
+    
     try {
-      // FIX: Use Promise.all to ensure all modules are loaded before resolving.
-      // This has been updated to accept an array of URLs for flexibility.
-      const workletPromises = workletUrls.map(url => this.context.audioWorklet.addModule(url));
-
-      await Promise.all(workletPromises);
-
-      console.log('AudioWorklet: All processors loaded successfully.');
+      console.log(`Loading ${workletUrls.length} AudioWorklet processors...`);
       
-      this.audioWorkletsLoaded = true;
-      return true; // Return a success flag
+      // Load worklets with individual error handling
+      const results = await Promise.allSettled(
+        workletUrls.map(async (url) => {
+          try {
+            await this.context.audioWorklet.addModule(url);
+            console.log(`✓ Loaded: ${url}`);
+            return { url, success: true };
+          } catch (error) {
+            console.error(`✗ Failed to load: ${url}`, error);
+            return { url, success: false, error };
+          }
+        })
+      );
+
+      const successful = results.filter(r => r.status === 'fulfilled' && r.value.success);
+      const failed = results.filter(r => r.status === 'rejected' || !r.value.success);
+
+      console.log(`AudioWorklet loading complete: ${successful.length}/${workletUrls.length} successful`);
+      
+      if (failed.length > 0) {
+        console.warn('Some AudioWorklets failed to load:', failed.map(f => f.value?.url || 'unknown'));
+      }
+      
+      this.audioWorkletsLoaded = successful.length > 0; // Consider successful if at least one loaded
+      return this.audioWorkletsLoaded;
     } catch (e) {
-      console.error('Error loading AudioWorklet module:', e);
+      console.error('Critical error loading AudioWorklets:', e);
       console.error('This is likely a server configuration issue. Ensure the processor files are in the public/audio/processors/ directory and are being served with the correct MIME type (text/javascript).');
-      return false; // Return a failure flag
+      return false;
     }
   }
 
   // Sets the master gain node for the AudioManager to use for final output.
   setMasterGainNode(node) {
     this.masterGainNode = node;
-    console.log('AudioManager received masterGainNode.');
+    this.setupAudioProtection();
+    console.log('AudioManager received masterGainNode with audio protection.');
+  }
+
+  // Setup audio protection system to prevent loud pops and feedback
+  setupAudioProtection() {
+    if (!this.context || !this.masterGainNode) return;
+
+    try {
+      // Create a compressor to smooth out sudden volume spikes
+      this.protectionCompressor = this.context.createDynamicsCompressor();
+      this.protectionCompressor.threshold.setValueAtTime(-24, this.context.currentTime); // Start compressing at -24dB
+      this.protectionCompressor.knee.setValueAtTime(30, this.context.currentTime); // Soft knee
+      this.protectionCompressor.ratio.setValueAtTime(12, this.context.currentTime); // Strong compression
+      this.protectionCompressor.attack.setValueAtTime(0.003, this.context.currentTime); // Fast attack (3ms)
+      this.protectionCompressor.release.setValueAtTime(0.25, this.context.currentTime); // Medium release
+
+      // Create a limiter as final protection
+      this.protectionLimiter = this.context.createDynamicsCompressor();
+      this.protectionLimiter.threshold.setValueAtTime(-3, this.context.currentTime); // Hard limit at -3dB
+      this.protectionLimiter.knee.setValueAtTime(0, this.context.currentTime); // Hard knee
+      this.protectionLimiter.ratio.setValueAtTime(20, this.context.currentTime); // Brick wall limiting
+      this.protectionLimiter.attack.setValueAtTime(0.001, this.context.currentTime); // Very fast attack (1ms)
+      this.protectionLimiter.release.setValueAtTime(0.1, this.context.currentTime); // Fast release
+
+      // Create an analyser to monitor for dangerous levels
+      this.protectionAnalyser = this.context.createAnalyser();
+      this.protectionAnalyser.fftSize = 256;
+      this.protectionAnalyser.smoothingTimeConstant = 0.8;
+
+      // Reconnect the master gain through the protection chain
+      this.masterGainNode.disconnect();
+      this.masterGainNode.connect(this.protectionCompressor);
+      this.protectionCompressor.connect(this.protectionLimiter);
+      this.protectionLimiter.connect(this.protectionAnalyser);
+      this.protectionAnalyser.connect(this.context.destination);
+
+      // Start monitoring for dangerous levels
+      this.startAudioMonitoring();
+
+      console.log('Audio protection system enabled: Compressor → Limiter → Analyser → Output');
+    } catch (error) {
+      console.error('Failed to setup audio protection:', error);
+      // Fallback: direct connection
+      this.masterGainNode.connect(this.context.destination);
+    }
+  }
+
+  // Monitor audio levels and implement emergency protection
+  startAudioMonitoring() {
+    if (!this.protectionAnalyser) return;
+
+    const bufferLength = this.protectionAnalyser.frequencyBinCount;
+    const dataArray = new Float32Array(bufferLength);
+    let consecutiveHighPeaks = 0;
+    const maxConsecutivePeaks = 3; // Allow 3 consecutive high peaks before emergency action
+
+    const monitor = () => {
+      this.protectionAnalyser.getFloatTimeDomainData(dataArray);
+      
+      // Find peak level
+      let peak = 0;
+      for (let i = 0; i < bufferLength; i++) {
+        const absValue = Math.abs(dataArray[i]);
+        if (absValue > peak) peak = absValue;
+      }
+
+      // Convert to dB
+      const peakDb = 20 * Math.log10(peak);
+
+      // Check for dangerous levels (above -6dB)
+      if (peakDb > -6) {
+        consecutiveHighPeaks++;
+        this.lastPeakTime = this.context.currentTime;
+        
+        if (consecutiveHighPeaks >= maxConsecutivePeaks && !this.emergencyMute) {
+          console.warn(`🚨 EMERGENCY AUDIO PROTECTION: Peak level ${peakDb.toFixed(1)}dB detected, applying emergency attenuation`);
+          this.applyEmergencyProtection();
+        }
+      } else {
+        consecutiveHighPeaks = Math.max(0, consecutiveHighPeaks - 1);
+      }
+
+      // Continue monitoring
+      if (!this.emergencyMute) {
+        requestAnimationFrame(monitor);
+      }
+    };
+
+    monitor();
+  }
+
+  // Apply emergency protection when dangerous levels are detected
+  applyEmergencyProtection() {
+    if (!this.masterGainNode || this.emergencyMute) return;
+
+    this.emergencyMute = true;
+    const currentTime = this.context.currentTime;
+    
+    // Quickly fade down to prevent pop, then fade back up gradually
+    this.masterGainNode.gain.cancelScheduledValues(currentTime);
+    this.masterGainNode.gain.setValueAtTime(this.masterGainNode.gain.value, currentTime);
+    this.masterGainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + 0.05); // Quick fade down
+    
+    // Wait a moment, then gradually fade back up to a safer level
+    setTimeout(() => {
+      const restoreTime = this.context.currentTime;
+      this.masterGainNode.gain.exponentialRampToValueAtTime(0.3, restoreTime + 1.0); // Gradual fade up to 30%
+      
+      setTimeout(() => {
+        this.emergencyMute = false;
+        this.startAudioMonitoring(); // Resume monitoring
+        console.log('🔊 Audio protection: Normal operation resumed at reduced level');
+      }, 1000);
+    }, 100);
   }
 
   // Connects a specific audio node directly to the master output.
@@ -181,23 +324,41 @@ class AudioManager {
    * @returns {object|null} An object representing the connection, or null if connection failed.
    */
   connect(sourceId, sourceOutput, targetId, targetInput) {
+    console.log(`AudioManager.connect: Attempting to connect ${sourceId}:${sourceOutput} -> ${targetId}:${targetInput}`);
+    
+    // Validate input parameters
+    if (!sourceId || !sourceOutput || !targetId || !targetInput) {
+      console.error('Connect failed: Invalid parameters', { sourceId, sourceOutput, targetId, targetInput });
+      return null;
+    }
+    
     const sourceModule = this.modules.get(sourceId);
     const targetModule = this.modules.get(targetId);
 
     if (!sourceModule || !targetModule) {
       console.error('Connect failed: Source or target module not found.');
+      console.error(`Source module (${sourceId}):`, sourceModule ? 'found' : 'NOT FOUND');
+      console.error(`Target module (${targetId}):`, targetModule ? 'found' : 'NOT FOUND');
+      console.error('Available modules:', Array.from(this.modules.keys()));
       return null;
     }
 
     const sourceNode = sourceModule.outputs[sourceOutput];
     const targetNode = targetModule.inputs[targetInput];
 
+    console.log(`Source module outputs:`, Object.keys(sourceModule.outputs));
+    console.log(`Target module inputs:`, Object.keys(targetModule.inputs));
+    console.log(`Source node (${sourceOutput}):`, sourceNode);
+    console.log(`Target node (${targetInput}):`, targetNode);
+
     if (!sourceNode) {
       console.error(`Connect failed: Source output '${sourceOutput}' not found on module '${sourceId}'.`);
+      console.error(`Available outputs:`, Object.keys(sourceModule.outputs));
       return null;
     }
     if (!targetNode) {
       console.error(`Connect failed: Target input '${targetInput}' not found on module '${targetId}'.`);
+      console.error(`Available inputs:`, Object.keys(targetModule.inputs));
       return null;
     }
 
@@ -214,6 +375,18 @@ class AudioManager {
     });
 
     try {
+      // Check for potential feedback loops before connecting
+      if (this.wouldCreateFeedbackLoop(sourceId, targetId)) {
+        console.warn(`🔄 Prevented potential feedback loop: ${sourceId} -> ${targetId}`);
+        return null;
+      }
+
+      // Temporarily reduce master volume during connection to prevent pops
+      const originalGain = this.masterGainNode ? this.masterGainNode.gain.value : 1;
+      if (this.masterGainNode && originalGain > 0.1) {
+        this.masterGainNode.gain.setValueAtTime(originalGain * 0.1, this.context.currentTime);
+      }
+
       // Check if the targetNode is an AudioParam (e.g., gain, frequency)
       const isAudioParam = targetNode instanceof AudioParam;
       if (isAudioParam) {
@@ -236,6 +409,15 @@ class AudioManager {
         }
       }
 
+      // Restore master volume gradually after connection
+      if (this.masterGainNode && originalGain > 0.1) {
+        setTimeout(() => {
+          if (this.masterGainNode) {
+            this.masterGainNode.gain.exponentialRampToValueAtTime(originalGain, this.context.currentTime + 0.1);
+          }
+        }, 50);
+      }
+
       const connection = {
         id: `${sourceId}_${sourceOutput}_${targetId}_${targetInput}_${Date.now()}`, // Unique ID for the connection
         sourceId,
@@ -253,6 +435,40 @@ class AudioManager {
       console.error(`Error connecting ${sourceId}:${sourceOutput} to ${targetId}:${targetInput}:`, e);
       return null;
     }
+  }
+
+  // Check if connecting these modules would create a feedback loop
+  wouldCreateFeedbackLoop(sourceId, targetId) {
+    // Simple check: prevent direct loops (A -> B -> A)
+    const existingConnections = this.connections.filter(conn => 
+      conn.sourceId === targetId && conn.targetId === sourceId
+    );
+    
+    if (existingConnections.length > 0) {
+      return true; // Direct feedback loop detected
+    }
+
+    // More complex check: prevent indirect loops (A -> B -> C -> A)
+    const visited = new Set();
+    const checkPath = (currentId, originalSource) => {
+      if (visited.has(currentId)) return false;
+      if (currentId === originalSource) return true; // Loop found
+      
+      visited.add(currentId);
+      
+      // Find all modules that this module connects to
+      const outgoingConnections = this.connections.filter(conn => conn.sourceId === currentId);
+      
+      for (const conn of outgoingConnections) {
+        if (checkPath(conn.targetId, originalSource)) {
+          return true; // Loop found in deeper path
+        }
+      }
+      
+      return false;
+    };
+
+    return checkPath(targetId, sourceId);
   }
 
   /**

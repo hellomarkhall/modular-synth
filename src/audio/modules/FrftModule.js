@@ -6,6 +6,7 @@
 // via a WebAssembly binary.
 
 import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
 
 class FrftModule extends SynthModule {
   constructor(context, id) {
@@ -59,6 +60,17 @@ class FrftModule extends SynthModule {
     
     this.outputs = {
       'audio_out': this.outputGain,
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'audio_in': 'AUDIO',
+      'alpha_cv': 'CV',
+      'frequency_cv': 'FREQUENCY',
+      'depth_cv': 'CV'
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO'
     };
     
     this.audioWorkletNode.port.onmessage = (event) => {

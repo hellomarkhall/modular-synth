@@ -1,4 +1,6 @@
-import { SynthModule } from './SynthModule.js'; // Import the base class, ensure .js extension
+import { SynthModule } from './SynthModule.js';
+import { SIGNAL_TYPES } from '../../utils/signalTypes.js';
+import { SoftLimiter } from '../utils/AudioProtection.js'; // Import the base class, ensure .js extension
 
 class VCOModule extends SynthModule {
   constructor(context, id) {
@@ -7,7 +9,11 @@ class VCOModule extends SynthModule {
     this.oscillator = context.createOscillator(); // Web Audio OscillatorNode
     this.gainNode = context.createGain(); // Web Audio GainNode for output
     
+    // Add soft limiting to prevent harsh oscillator pops
+    this.limiter = new SoftLimiter(context, -12, 4);
+    
     this.oscillator.connect(this.gainNode); // Connect oscillator to its output gain
+    this.gainNode.connect(this.limiter.input); // Connect through limiter
     
     this.parameters = {
       frequency: this.oscillator.frequency, // AudioParam for frequency
@@ -16,10 +22,18 @@ class VCOModule extends SynthModule {
     };
     
     this.inputs = {
-      'freq_cv': this.oscillator.frequency // Control voltage input for frequency (modulates frequency AudioParam)
+      'frequency_in': this.oscillator.frequency // Control voltage input for frequency (modulates frequency AudioParam)
     };
     this.outputs = {
-      'audio_out': this.gainNode // Audio output
+      'audio_out': this.limiter.output // Audio output through limiter
+    };
+
+    // Define signal types
+    this.inputTypes = {
+      'frequency_in': 'FREQUENCY',
+    };
+    this.outputTypes = {
+      'audio_out': 'AUDIO',
     };
     
     this.oscillator.frequency.value = 440; // Default frequency
